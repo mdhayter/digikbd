@@ -1,0 +1,4 @@
+build/
+*.hex
+*.elf
+__pycache__/
