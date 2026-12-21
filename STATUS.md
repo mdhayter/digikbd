@@ -5,6 +5,7 @@
 - udev rules installed on fw-desk. Waiting for the Digispark boards to arrive.
 - `vendor-danjovic`: danjovic's library vendored (`libraries/DigiKeyboard/VENDORED.md`, three small
   fixes for avr-gcc 7); `bringup/DigiKeyboardLEDs` compiles.
+- `firmware`: protocol v1 in `digikbd/` (logic in plain C, `proto.c`); 4362 bytes flash, 106 RAM.
 - Meanwhile: the no-board items in PLAN.md (When the board arrives), one branch each (PLAN.md,
   Branches).
 - Next (boards here): `micronucleus --info`, flash `bringup/enumerate`, check 16d0:0753 then
@@ -32,3 +33,8 @@
 - 2026-12-21 — Item 1 (branch `vendor-danjovic`): vendored danjovic's DigisparkKeyboard at
   109617be with V-USB 20100715, as `libraries/DigiKeyboard` (wins over the core's library). Fixed
   descriptor char→uchar and an osccal.c include for avr-gcc 7. `DigiKeyboardLEDs` 2698 bytes.
+- 2026-12-21 — Item 2 (branch `firmware`): `digikbd/digikbd.ino` + `proto.c/h`. Readings of
+  PROTOCOL.md where it is silent: the 2 s timeout also covers waiting for the 0 after a command
+  state; a settled 7 that breaks a sequence starts a new arm; the LED state when typing ends counts as
+  already settled. Keys go in `keycode[0]` with Left Shift. R = fmix32 pool stirred with micros() at
+  every LED change, seeded from an EEPROM boot counter (address 0). Compiles, 4362 B flash, 106 B RAM.
