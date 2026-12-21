@@ -7,6 +7,8 @@
   fixes for avr-gcc 7); `bringup/DigiKeyboardLEDs` compiles.
 - `firmware`: protocol v1 in `digikbd/` (logic in plain C, `proto.c`); 4362 bytes flash, 106 RAM.
 - `host-test`: `make -C test` runs the protocol logic on the PC (381 checks pass).
+- `check-script`: `check.py` written; its decoding and checks pass on the firmware's reports
+  (`make -C test`). Not yet run against a device.
 - Meanwhile: the no-board items in PLAN.md (When the board arrives), one branch each (PLAN.md,
   Branches).
 - Next (boards here): `micronucleus --info`, flash `bringup/enumerate`, check 16d0:0753 then
@@ -43,3 +45,8 @@
   text, CRC (against independent values), key map, and the state machine with simulated time
   (arming, timeouts, settling, Caps disarm, Compose/Kana, millis() wrap). `--dump` writes every
   response's reports as JSON for the check.py tests. 381 checks, 0 failures.
+- 2026-12-21 — Item 4 (branch `check-script`): `check.py` finds 16c0:27db, grabs it, sets the LEDs
+  (all three, one SYN), runs V/A/B/R `--runs` times, checks text, CRC, R freshness, Left Shift, no
+  autorepeat, the unarmed and Caps-disarm cases, and prints chars/s. `test/test_check.py` feeds the
+  firmware's reports through the kernel's HID usage table to the decoder (catches key-map mistakes:
+  checked by swapping a key). `make -C test`: 381 + 11 pass.
