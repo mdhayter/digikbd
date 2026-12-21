@@ -2,8 +2,9 @@
 
 ## Now
 - Step 1 in progress: tools installed on fw-desk (SETUP.md), `bringup/enumerate` compiles.
-- Next: install the udev rules (sudo), flash `bringup/enumerate`, check 16d0:0753 then 16c0:27db,
-  record `micronucleus --info`.
+- udev rules installed on fw-desk. Waiting for the Digispark boards to arrive.
+- Next (boards here): `micronucleus --info`, flash `bringup/enumerate`, check 16d0:0753 then
+  16c0:27db.
 
 ## Decisions
 - 2026-12-21 (Mark):
@@ -22,3 +23,4 @@
   digistump:avr 1.7.5 (avr-gcc 7.3.0, micronucleus package 2.6) in `/tools/arduino/2026-12-21`.
   Added `arduino-cli.yaml`, `arduino-env-fw-desk.sh`, `setup-tools.sh`, `SETUP.md`,
   `udev/99-digikbd.rules`, `bringup/enumerate`. Stock example and `bringup/enumerate` compile.
+- 2026-12-21 — udev rules installed on fw-desk; waiting for the boards.
