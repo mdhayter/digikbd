@@ -1,9 +1,9 @@
 # digikbd status
 
 ## Now
-- Repo set up 2026-12-21 with the protocol (PROTOCOL.md, version 1) and the plan (PLAN.md). Nothing
-  installed or built yet.
-- Next: PLAN.md step 1 (tools, then a stock DigiKeyboard flashed).
+- Step 1 in progress: tools installed on fw-desk (SETUP.md), `bringup/enumerate` compiles.
+- Next: install the udev rules (sudo), flash `bringup/enumerate`, check 16d0:0753 then 16c0:27db,
+  record `micronucleus --info`.
 
 ## Decisions
 - 2026-12-21 (Mark):
@@ -18,3 +18,7 @@
 ## Log
 - 2026-12-21 — Repo created: README, PROTOCOL (from the Pavona workspace plan's section 2, now the
   plan), PLAN, STATUS, CLAUDE.md, GPLv2 LICENSE.
+- 2026-12-21 — Step 1 tools: apt arduino-cli 1.2.2, python3-evdev 1.9.3, uhubctl 2.6.0; core
+  digistump:avr 1.7.5 (avr-gcc 7.3.0, micronucleus package 2.6) in `/tools/arduino/2026-12-21`.
+  Added `arduino-cli.yaml`, `arduino-env-fw-desk.sh`, `setup-tools.sh`, `SETUP.md`,
+  `udev/99-digikbd.rules`, `bringup/enumerate`. Stock example and `bringup/enumerate` compile.

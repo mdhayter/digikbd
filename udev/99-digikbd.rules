@@ -1,0 +1,14 @@
+# Copyright Mark Hayter.
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# digikbd: let a user in group plugdev (or the logged-in seat user) program and
+# check the Digispark without root.
+#   sudo cp udev/99-digikbd.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+
+# Micronucleus bootloader: upload with micronucleus / arduino-cli.
+SUBSYSTEM=="usb", ATTR{idVendor}=="16d0", ATTR{idProduct}=="0753", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# The keyboard (DigiKeyboard, 16c0:27db): its input event node, so check.py can
+# set its LEDs and grab it (EVIOCGRAB) without root.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="16c0", ATTRS{idProduct}=="27db", MODE="0660", GROUP="plugdev", TAG+="uaccess"

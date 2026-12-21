@@ -1,0 +1,12 @@
+# Copyright Mark Hayter.
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# arduino-cli configuration for digikbd. Used through ARDUINO_CONFIG_FILE, which
+# arduino-env-<host>.sh sets. The data and download directories are per host and
+# come from that script (ARDUINO_DIRECTORIES_DATA, ARDUINO_DIRECTORIES_DOWNLOADS),
+# as does directories.user (ARDUINO_DIRECTORIES_USER, this repo).
+board_manager:
+  additional_urls:
+    - https://raw.githubusercontent.com/ArminJo/DigistumpArduino/master/package_digistump_index.json
+updater:
+  enable_notification: false
