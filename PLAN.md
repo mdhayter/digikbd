@@ -43,7 +43,7 @@ The hardware is a Digispark clone (AiTrip Digispark Kickstarter):
 |---|---|---|
 | `arduino-cli` | `sudo apt install arduino-cli` (1.2.2 on Ubuntu 26.04) | compiles and uploads without the IDE |
 | Digispark core | `arduino-cli core install digistump:avr@<pinned>` from ArminJo's index (`https://raw.githubusercontent.com/ArminJo/DigistumpArduino/master/package_digistump_index.json`) | the maintained Digistump core; the original digistump.com index is dead. It brings its own AVR gcc and micronucleus |
-| danjovic's DigiKeyboard | `DigiKeyboard.h` and `usbconfig.h` (plus the V-USB files if the core's differ) copied into the sketch, with their GPL headers and the commit they came from | avoids installing his whole 2020 core fork |
+| danjovic's DigiKeyboard | the whole library, V-USB included, vendored in `libraries/DigiKeyboard/` with its GPL headers, the commit it came from and our changes (`VENDORED.md`) | avoids installing his whole 2020 core fork. All of it, because V-USB compiles against the `usbconfig.h` beside it |
 | `micronucleus` | comes with the core; if that fails, build [micronucleus](https://github.com/micronucleus/micronucleus) `commandline/` (v2.6) from source (needs `libusb-1.0-0-dev`) | not in apt |
 | udev rules | `udev/99-digikbd.rules` in this repo, copied to `/etc/udev/rules.d/`: 16d0:0753 (the bootloader, to upload without root) and the input device of 16c0:27db (for the check script) | needs sudo |
 | `python3-evdev` | `sudo apt install python3-evdev` | the check script: set that one device's LEDs, grab it, read its keys |

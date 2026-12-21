@@ -3,6 +3,8 @@
 ## Now
 - Step 1 in progress: tools installed on fw-desk (SETUP.md), `bringup/enumerate` compiles.
 - udev rules installed on fw-desk. Waiting for the Digispark boards to arrive.
+- `vendor-danjovic`: danjovic's library vendored (`libraries/DigiKeyboard/VENDORED.md`, three small
+  fixes for avr-gcc 7); `bringup/DigiKeyboardLEDs` compiles.
 - Meanwhile: the no-board items in PLAN.md (When the board arrives), one branch each (PLAN.md,
   Branches).
 - Next (boards here): `micronucleus --info`, flash `bringup/enumerate`, check 16d0:0753 then
@@ -27,3 +29,6 @@
   `udev/99-digikbd.rules`, `bringup/enumerate`. Stock example and `bringup/enumerate` compile.
 - 2026-12-21 — udev rules installed on fw-desk; waiting for the boards.
 - 2026-12-21 — PLAN.md: "When the board arrives" and the branch table. Branch `baseline`.
+- 2026-12-21 — Item 1 (branch `vendor-danjovic`): vendored danjovic's DigisparkKeyboard at
+  109617be with V-USB 20100715, as `libraries/DigiKeyboard` (wins over the core's library). Fixed
+  descriptor char→uchar and an osccal.c include for avr-gcc 7. `DigiKeyboardLEDs` 2698 bytes.

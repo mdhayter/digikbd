@@ -14,7 +14,9 @@ How the tools are installed, and the versions in use. See PLAN.md (Tools) for wh
 | libusb-1.0-0-dev | 1.0.29 | apt (only needed to build micronucleus from source) |
 
 The core's `DigisparkKeyboard` library has no LED report (35-byte report descriptor,
-`USB_CFG_IMPLEMENT_FN_WRITE 0`); danjovic's files bring that in step 2.
+`USB_CFG_IMPLEMENT_FN_WRITE 0`). danjovic's library, with V-USB, is vendored in
+`libraries/DigiKeyboard/` (see its `VENDORED.md`) and is used instead, because this repo is
+arduino-cli's user directory.
 
 ## A new host
 1. As root (Mark runs these):
@@ -41,7 +43,8 @@ arduino-cli upload  --fqbn digistump:avr:digispark-tiny --input-dir  build/enume
 ```
 Start the upload first, then plug the Digispark in (or power its port) within 60 s.
 
-`bringup/enumerate` enumerates as the stock DigiKeyboard but never sends a key. The core's own
+`bringup/enumerate` enumerates as DigiKeyboard but never sends a key, and `bringup/DigiKeyboardLEDs`
+(danjovic's example) lights the on-board LED with Caps Lock; neither types. The core's own
 `Keyboard` example types "Hello Digispark!" every 5 s, so do not flash it on a desktop.
 
 ## Hosts

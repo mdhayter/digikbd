@@ -1,8 +1,8 @@
 // Copyright Mark Hayter.
 // SPDX-License-Identifier: GPL-2.0-only
 //
-// Bring-up (PLAN.md step 1): enumerate as the stock DigiKeyboard (16c0:27db)
-// and keep USB serviced, but never send a key, so it is safe to plug into a
+// Bring-up (PLAN.md step 1): enumerate as DigiKeyboard (16c0:27db; since the
+// vendored library, libraries/DigiKeyboard, danjovic's with LEDs) and keep USB serviced, but never send a key, so it is safe to plug into a
 // desktop. The on-board LED (P1) blinks once a second to show the sketch runs.
 
 #include "DigiKeyboard.h"
