@@ -3,6 +3,8 @@
 ## Now
 - Step 1 in progress: tools installed on fw-desk (SETUP.md), `bringup/enumerate` compiles.
 - udev rules installed on fw-desk. Waiting for the Digispark boards to arrive.
+- Meanwhile: the no-board items in PLAN.md (When the board arrives), one branch each (PLAN.md,
+  Branches).
 - Next (boards here): `micronucleus --info`, flash `bringup/enumerate`, check 16d0:0753 then
   16c0:27db.
 
@@ -24,3 +26,4 @@
   Added `arduino-cli.yaml`, `arduino-env-fw-desk.sh`, `setup-tools.sh`, `SETUP.md`,
   `udev/99-digikbd.rules`, `bringup/enumerate`. Stock example and `bringup/enumerate` compile.
 - 2026-12-21 — udev rules installed on fw-desk; waiting for the boards.
+- 2026-12-21 — PLAN.md: "When the board arrives" and the branch table. Branch `baseline`.

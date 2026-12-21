@@ -1,6 +1,7 @@
 # digikbd plan
 
-Status: 2026-12-21. Repo created; nothing built or installed yet.
+Status: 2026-12-21. Tools installed and udev rules in place (SETUP.md); waiting for the boards. Work
+that needs no board is on the branches in [Branches](#branches).
 
 ## Goal
 A USB keyboard that types known text when a host asks for it through the keyboard LEDs
@@ -98,3 +99,43 @@ in home. Recorded here so another host can be set up the same way:
    it in PROTOCOL.md's Timing.
 6. **Hand-off:** tag a release, `v1` for protocol version 1. The users' tests (for example Wren's
    `usb_ohci_tinyusb_keyboard_emu_test`) are written in their own repos against PROTOCOL.md.
+
+## When the board arrives
+Until the boards come, do the work that needs no hardware, so that their arrival means "flash and run
+`check.py`".
+
+**Ahead of the board:**
+1. **Vendor danjovic's files (step 2):** `DigiKeyboard.h` and `usbconfig.h` from
+   Danjovic/DigistumpArduino, plus the V-USB files if they differ from the core's, with their GPL
+   headers and the source commit recorded. Compare them with core 1.7.5's, check the 63-byte descriptor
+   and `usbFunctionWrite`, and compile `DigiKeyboardLEDs`.
+2. **The firmware (step 3):** all of PROTOCOL.md v1: 50 ms settling, arming and disarming with its 2 s
+   timeout, A/B/R/V, CRC-8/SMBUS, the random value (timer jitter plus an EEPROM boot counter), and
+   `usbPoll()` within 50 ms. Compile it and check that it fits in 6650 bytes of flash and 512 bytes
+   of RAM.
+3. **A host test of the protocol logic:** the settle/arm/command state machine, the CRC and the
+   response text are plain C with no AVR dependencies. A host test program feeds it timestamped LED
+   sequences and checks what it would type, including the timeouts, the Caps-combination disarm,
+   LED changes ignored while typing, and the CRC against reference values.
+4. **`check.py` (step 4):** find 16c0:27db, grab it, set its LEDs through evdev, decode the keys with
+   the US layout, and check every response, the CRC, that R differs between runs, and the timing.
+   Its decoding and checks can be tested on recorded key events.
+5. **Get ready for step 5:** find out whether any hub here really switches per-port power
+   (`sudo lsusb -v`, `uhubctl`), and write a script that times power-on → 16d0:0753 → 16c0:27db.
+
+**Needs the board:**
+- Whether these clones' bootloader works with the micronucleus 2.x uploader (`micronucleus --info`).
+- Real LED round-trips.
+- Whether V-USB keeps up while typing.
+- The real bootloader delay.
+
+## Branches
+Each branch is one commit on top of the one above it. The link compares it with the previous branch.
+
+| branch | description |
+|---|---|
+| [`baseline`](https://github.com/mdhayter/digikbd/compare/main...baseline) | This plan: the "when the board arrives" list and this table. |
+| [`vendor-danjovic`](https://github.com/mdhayter/digikbd/compare/baseline...vendor-danjovic) | Item 1: danjovic's DigiKeyboard with LED support, vendored with its source commit; `DigiKeyboardLEDs` compiles. |
+| [`firmware`](https://github.com/mdhayter/digikbd/compare/vendor-danjovic...firmware) | Item 2: the protocol v1 firmware, with its logic in plain C. |
+| [`host-test`](https://github.com/mdhayter/digikbd/compare/firmware...host-test) | Item 3: a host build of the protocol logic, and tests of it. |
+| [`check-script`](https://github.com/mdhayter/digikbd/compare/host-test...check-script) | Item 4: `check.py`, and tests of it on recorded key events. |
