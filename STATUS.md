@@ -6,6 +6,7 @@
 - `vendor-danjovic`: danjovic's library vendored (`libraries/DigiKeyboard/VENDORED.md`, three small
   fixes for avr-gcc 7); `bringup/DigiKeyboardLEDs` compiles.
 - `firmware`: protocol v1 in `digikbd/` (logic in plain C, `proto.c`); 4362 bytes flash, 106 RAM.
+- `host-test`: `make -C test` runs the protocol logic on the PC (381 checks pass).
 - Meanwhile: the no-board items in PLAN.md (When the board arrives), one branch each (PLAN.md,
   Branches).
 - Next (boards here): `micronucleus --info`, flash `bringup/enumerate`, check 16d0:0753 then
@@ -38,3 +39,7 @@
   state; a settled 7 that breaks a sequence starts a new arm; the LED state when typing ends counts as
   already settled. Keys go in `keycode[0]` with Left Shift. R = fmix32 pool stirred with micros() at
   every LED change, seeded from an EEPROM boot counter (address 0). Compiles, 4362 B flash, 106 B RAM.
+- 2026-12-21 — Item 3 (branch `host-test`): `test/test_proto.c`, `make -C test`. Checks the response
+  text, CRC (against independent values), key map, and the state machine with simulated time
+  (arming, timeouts, settling, Caps disarm, Compose/Kana, millis() wrap). `--dump` writes every
+  response's reports as JSON for the check.py tests. 381 checks, 0 failures.
