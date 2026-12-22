@@ -170,8 +170,10 @@ repo after `. ./arduino-env-fw-desk.sh`, with the board on a hub port with a pow
      0). At the end it puts the lock states back.
    - Expect nothing typed in the editor. If anything appears, unplug and fix the arming before going
      on.
-   - Note in STATUS.md which LEDs the desktop sets: GNOME may never light Scroll Lock, and then it
-     can never arm digikbd.
+   - Note in STATUS.md which LEDs the desktop sets. GNOME on Wayland never lights Scroll Lock
+     (seen 2026-12-21), so it can never arm digikbd; the run then shows that a minute of Num and Caps
+     traffic types nothing. To exercise the arming guard against a desktop as well, the xkb option
+     `grp_led:scroll` with a second input source makes the Scroll LED show the layout.
    - It can be tried before the board arrives: with no digikbd plugged in, it checks that the desktop
      follows the virtual keys.
 6. **The bootloader delay (PLAN.md step 5):**

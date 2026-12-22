@@ -9,7 +9,8 @@
 - `host-test`: `make -C test` runs the protocol logic on the PC (381 checks pass).
 - `check-script`: `check.py` written; its decoding and checks pass on the firmware's reports
   (`make -C test`). Not yet run against a device.
-- `lockkeys`: `tools/lockkeys.py` for Needs the board step 5; not yet run (needs sudo).
+- `lockkeys`: `tools/lockkeys.py` for Needs the board step 5. Run by Mark without a board: GNOME
+  follows the virtual keys but never lights Scroll Lock, so it cannot arm digikbd.
 - Meanwhile: the no-board items in PLAN.md (When the board arrives), one branch each (PLAN.md,
   Branches).
 - Next (boards here): follow PLAN.md, When the board arrives, Needs the board, steps 1–7.
@@ -54,3 +55,5 @@
 - 2026-12-21 — `tools/lockkeys.py` (branch `lockkeys`): a uinput keyboard presses the lock keys at
   random so that the desktop (GNOME, Wayland here) pushes lock LEDs to digikbd, which it watches
   for the arming pattern. Replaces pressing real Num/Scroll Lock keys in step 5. Untested: needs sudo.
+- 2026-12-21 — Mark ran `tools/lockkeys.py` several times (no board): GNOME (Wayland) never sets the
+  Scroll Lock LED, so the desktop can never send 7 and cannot arm digikbd. Noted in PLAN.md step 5.
