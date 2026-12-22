@@ -11,8 +11,7 @@
   (`make -C test`). Not yet run against a device.
 - Meanwhile: the no-board items in PLAN.md (When the board arrives), one branch each (PLAN.md,
   Branches).
-- Next (boards here): `micronucleus --info`, flash `bringup/enumerate`, check 16d0:0753 then
-  16c0:27db.
+- Next (boards here): follow PLAN.md, When the board arrives, Needs the board, steps 1–7.
 
 ## Decisions
 - 2026-12-21 (Mark):
@@ -50,3 +49,4 @@
   autorepeat, the unarmed and Caps-disarm cases, and prints chars/s. `test/test_check.py` feeds the
   firmware's reports through the kernel's HID usage table to the decoder (catches key-map mistakes:
   checked by swapping a key). `make -C test`: 381 + 11 pass.
+- 2026-12-21 — PLAN.md: "Needs the board" expanded into steps (branch `board-steps`).

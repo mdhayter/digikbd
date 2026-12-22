@@ -123,11 +123,57 @@ Until the boards come, do the work that needs no hardware, so that their arrival
 5. **Get ready for step 5:** find out whether any hub here really switches per-port power
    (`sudo lsusb -v`, `uhubctl`), and write a script that times power-on → 16d0:0753 → 16c0:27db.
 
-**Needs the board:**
-- Whether these clones' bootloader works with the micronucleus 2.x uploader (`micronucleus --info`).
-- Real LED round-trips.
-- Whether V-USB keeps up while typing.
-- The real bootloader delay.
+**Needs the board.** In order: each step needs the one before it to work. Run everything from the
+repo after `. ./arduino-env-fw-desk.sh`, with the board on a hub port with a power switch.
+`$MN` below is `$ARDUINO_DIRECTORIES_DATA/packages/digistump/tools/micronucleus/2.6/micronucleus`.
+1. **The bootloader works with the micronucleus 2.x uploader:**
+   - Start `$MN --info --timeout 60`, then plug the board in (or switch its port on).
+   - Expect it to find the device and print the bootloader's version and free flash. Check it ran
+     without sudo (the udev rule).
+   - `lsusb` during the first 5 s shows 16d0:0753. Afterwards the board's own program runs; some
+     clones ship with a test program, so watch what enumerates.
+   - Record the bootloader version, free flash and any warnings in SETUP.md (Bootloader).
+   - If the uploader does not recognise it (a 1.x bootloader), stop and decide with Mark: an older
+     uploader, or a bootloader upgrade (needs an ISP programmer if it goes wrong).
+2. **It enumerates as a keyboard (`bringup/enumerate`, never types):**
+   - Compile it, start `arduino-cli upload --fqbn digistump:avr:digispark-tiny --input-dir
+     build/enumerate bringup/enumerate`, then plug in. Check "Micronucleus done".
+   - Unplug and replug: `lsusb` shows 16d0:0753 for about 5 s, then 16c0:27db "DigiKey".
+   - `journalctl -k -f` while it attaches: a low-speed device, bound by hid-generic as an input
+     device with no errors or resets.
+   - The on-board LED blinks once a second.
+   - `./check.py --list` finds the event node without sudo (the udev rule).
+3. **LED round-trips (`bringup/DigiKeyboardLEDs`, never types):**
+   - Flash it as in 2.
+   - Set Caps Lock on that device only, through evdev:
+     `python3 -c "import evdev; d=evdev.InputDevice('/dev/input/eventN'); d.set_led(evdev.ecodes.LED_CAPSL, 1)"`
+     (then 0). The board's LED follows it.
+   - Num and Scroll alone leave its LED off.
+   - Press Caps Lock on the desktop keyboard: note whether the desktop copies lock LEDs to every
+     keyboard. That is the resync the arming sequence guards against.
+4. **The firmware passes `check.py`:**
+   - Flash `digikbd` as in 2 (`--input-dir build/digikbd digikbd`).
+   - `./check.py`: expect PASS, with V, A, B and R each run 3 times and the negative checks clean.
+   - Typing: about 50 characters a second, each response within 1–2 s. No autorepeat, no Right
+     Shift, and no dropped or doubled characters.
+   - V-USB under load: `./check.py --runs 20`, and watch `journalctl -k` for resets or errors while
+     it types. Repeat behind a second hub.
+   - R stays fresh across boots: power-cycle the board, rerun, and compare the R values with the
+     previous run.
+5. **It never types unasked:**
+   - Plug it in with `check.py` not running and a scratch text editor focused.
+   - Toggle Caps, Num and Scroll on the desktop keyboard, several at once too, for a minute.
+   - Expect nothing typed. If anything appears, unplug and fix the arming before going on.
+6. **The bootloader delay (PLAN.md step 5):**
+   - Find a hub that really switches per-port power: `sudo uhubctl`, and
+     `sudo lsusb -v | grep -E "^Bus|power switching"` (Mark runs these). Then confirm that
+     `uhubctl -l <hub> -p <port> -a off` turns the board's power LED off. Never switch a port that
+     feeds hubs you need.
+   - Time power-on → 16d0:0753 appears → it goes → 16c0:27db appears → its event node exists, with
+     `udevadm monitor --udev --subsystem-match=usb --subsystem-match=input` timestamps (or a small
+     script using `uhubctl` and `./check.py --wait`).
+   - Repeat at least 5 times, and record the minimum and maximum in PROTOCOL.md (Timing).
+7. **Then:** merge the branches into `main`, and go on to PLAN.md step 6 (tag `v1`).
 
 ## Branches
 Each branch is one commit on top of the one above it. The link compares it with the previous branch.
@@ -139,3 +185,4 @@ Each branch is one commit on top of the one above it. The link compares it with 
 | [`firmware`](https://github.com/mdhayter/digikbd/compare/vendor-danjovic...firmware) | Item 2: the protocol v1 firmware, with its logic in plain C. |
 | [`host-test`](https://github.com/mdhayter/digikbd/compare/firmware...host-test) | Item 3: a host build of the protocol logic, and tests of it. |
 | [`check-script`](https://github.com/mdhayter/digikbd/compare/host-test...check-script) | Item 4: `check.py`, and tests of it on recorded key events. |
+| [`board-steps`](https://github.com/mdhayter/digikbd/compare/check-script...board-steps) | The "needs the board" list as steps to follow when the boards arrive. |
