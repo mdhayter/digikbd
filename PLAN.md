@@ -181,10 +181,16 @@ repo after `. ./arduino-env-fw-desk.sh`, with the board on a hub port with a pow
      `sudo lsusb -v | grep -E "^Bus|power switching"` (Mark runs these). Then confirm that
      `uhubctl -l <hub> -p <port> -a off` turns the board's power LED off. Never switch a port that
      feeds hubs you need.
-   - Time power-on → 16d0:0753 appears → it goes → 16c0:27db appears → its event node exists, with
-     `udevadm monitor --udev --subsystem-match=usb --subsystem-match=input` timestamps (or a small
-     script using `uhubctl` and `./check.py --wait`).
-   - Repeat at least 5 times, and record the minimum and maximum in PROTOCOL.md (Timing).
+   - Time it with `sudo tools/powertime.py --port <hub>:<port> --cycles 5`, or
+     `tools/powertime.py --manual` with the hand switches. It timestamps the port going on →
+     16d0:0753 appears → it goes → 16c0:27db appears → its event node exists, and prints the minimum
+     and maximum of each.
+   - It first asks uhubctl what is on that port, USB 3 companion included, and refuses if anything
+     but the Digispark is there.
+   - A cycle with no 16d0:0753 is reported as "no power cut": the bootloader runs only after a
+     real power-up, while uhubctl's sysfs disable can make the device vanish with VBUS still on. So
+     the script also tells whether the hub really switches.
+   - Record the minimum and maximum in PROTOCOL.md (Timing).
 7. **Then:** merge the branches into `main`, and go on to PLAN.md step 6 (tag `v1`).
 
 ## Branches
@@ -199,3 +205,4 @@ Each branch is one commit on top of the one above it. The link compares it with 
 | [`check-script`](https://github.com/mdhayter/digikbd/compare/host-test...check-script) | Item 4: `check.py`, and tests of it on recorded key events. |
 | [`board-steps`](https://github.com/mdhayter/digikbd/compare/check-script...board-steps) | The "needs the board" list as steps to follow when the boards arrive. |
 | [`lockkeys`](https://github.com/mdhayter/digikbd/compare/board-steps...lockkeys) | `tools/lockkeys.py`: lock keys from a virtual keyboard, for step 5 without Num or Scroll Lock keys. |
+| [`power-timing`](https://github.com/mdhayter/digikbd/compare/lockkeys...power-timing) | Item 5: `tools/powertime.py`, power-on to keyboard timing, refusing ports with other devices. |

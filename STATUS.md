@@ -11,6 +11,7 @@
   (`make -C test`). Not yet run against a device.
 - `lockkeys`: `tools/lockkeys.py` for Needs the board step 5. Run by Mark without a board: GNOME
   follows the virtual keys but never lights Scroll Lock, so it cannot arm digikbd.
+- `power-timing`: `tools/powertime.py` for Needs the board step 6.
 - Meanwhile: the no-board items in PLAN.md (When the board arrives), one branch each (PLAN.md,
   Branches).
 - Next (boards here): follow PLAN.md, When the board arrives, Needs the board, steps 1–7.
@@ -62,3 +63,7 @@
   for the arming pattern. Replaces pressing real Num/Scroll Lock keys in step 5. Untested: needs sudo.
 - 2026-12-21 — Mark ran `tools/lockkeys.py` several times (no board): GNOME (Wayland) never sets the
   Scroll Lock LED, so the desktop can never send 7 and cannot arm digikbd. Noted in PLAN.md step 5.
+- 2026-12-21 — Item 5 (branch `power-timing`): `tools/powertime.py` times port on → bootloader →
+  keyboard → event node over N cycles, by uhubctl or by hand. Checks the port holds only the
+  Digispark (uhubctl status, USB 3 pair included). Uses the bootloader's appearance as proof of a
+  real power cut. Port check tested on canned uhubctl output; the rest needs the board.
