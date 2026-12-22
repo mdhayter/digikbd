@@ -208,3 +208,4 @@ Each branch is one commit on top of the one above it. The link compares it with 
 | [`lockkeys`](https://github.com/mdhayter/digikbd/compare/board-steps...lockkeys) | `tools/lockkeys.py`: lock keys from a virtual keyboard, for step 5 without Num or Scroll Lock keys. |
 | [`power-timing`](https://github.com/mdhayter/digikbd/compare/lockkeys...power-timing) | Item 5: `tools/powertime.py`, power-on to keyboard timing, refusing ports with other devices. |
 | [`review`](https://github.com/mdhayter/digikbd/compare/power-timing...review) | Review fixes: GET/SET_PROTOCOL in the vendored header; `check.py` clears leftovers; an end-to-end test of `check.py` on a fake device. |
+| [`readme`](https://github.com/mdhayter/digikbd/compare/review...readme) | README: quick start, how to ask it to type, and the repo layout. |

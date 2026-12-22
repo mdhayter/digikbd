@@ -13,6 +13,7 @@
   follows the virtual keys but never lights Scroll Lock, so it cannot arm digikbd.
 - `power-timing`: `tools/powertime.py` for Needs the board step 6.
 - `review`: fixes from reviewing the firmware and `check.py` without a board (see the log).
+- `readme`: README with a quick start and the repo layout.
 - Meanwhile: the no-board items in PLAN.md (When the board arrives), one branch each (PLAN.md,
   Branches).
 - Next (boards here): follow PLAN.md, When the board arrives, Needs the board, steps 1–7.
@@ -80,3 +81,4 @@
     `check.py`'s grab also blocks the desktop's LED writes (input_inject_event ignores non-grabbers).
   - Left: GET_REPORT zeroes part of the live report buffer (Linux does not send it); SET_IDLE is
     stored but not acted on (hosts set 0). Note: some clones have the LED on P0.
+- 2026-12-21 — README: quick start, the protocol in short, the repo layout (branch `readme`).
