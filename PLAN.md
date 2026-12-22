@@ -160,10 +160,20 @@ repo after `. ./arduino-env-fw-desk.sh`, with the board on a hub port with a pow
      it types. Repeat behind a second hub.
    - R stays fresh across boots: power-cycle the board, rerun, and compare the R values with the
      previous run.
-5. **It never types unasked:**
-   - Plug it in with `check.py` not running and a scratch text editor focused.
-   - Toggle Caps, Num and Scroll on the desktop keyboard, several at once too, for a minute.
-   - Expect nothing typed. If anything appears, unplug and fix the arming before going on.
+5. **It never types unasked** (`tools/lockkeys.py`, so no Num or Scroll Lock key is needed):
+   - Plug the board in with `check.py` not running, and focus a scratch text editor.
+   - Run `sudo python3 tools/lockkeys.py` (`/dev/uinput` is root only). For a minute, a virtual
+     keyboard presses Caps, Num and Scroll Lock at random, alone and together, all three included.
+     The desktop copies the lock LEDs to every keyboard, digikbd included.
+   - It reads digikbd's LEDs without grabbing them, logs every change the desktop made, and reports
+     whether the desktop ever set all three and whether it sent the arming pattern (settled 7, then
+     0). At the end it puts the lock states back.
+   - Expect nothing typed in the editor. If anything appears, unplug and fix the arming before going
+     on.
+   - Note in STATUS.md which LEDs the desktop sets: GNOME may never light Scroll Lock, and then it
+     can never arm digikbd.
+   - It can be tried before the board arrives: with no digikbd plugged in, it checks that the desktop
+     follows the virtual keys.
 6. **The bootloader delay (PLAN.md step 5):**
    - Find a hub that really switches per-port power: `sudo uhubctl`, and
      `sudo lsusb -v | grep -E "^Bus|power switching"` (Mark runs these). Then confirm that
@@ -186,3 +196,4 @@ Each branch is one commit on top of the one above it. The link compares it with 
 | [`host-test`](https://github.com/mdhayter/digikbd/compare/firmware...host-test) | Item 3: a host build of the protocol logic, and tests of it. |
 | [`check-script`](https://github.com/mdhayter/digikbd/compare/host-test...check-script) | Item 4: `check.py`, and tests of it on recorded key events. |
 | [`board-steps`](https://github.com/mdhayter/digikbd/compare/check-script...board-steps) | The "needs the board" list as steps to follow when the boards arrive. |
+| [`lockkeys`](https://github.com/mdhayter/digikbd/compare/board-steps...lockkeys) | `tools/lockkeys.py`: lock keys from a virtual keyboard, for step 5 without Num or Scroll Lock keys. |

@@ -9,6 +9,7 @@
 - `host-test`: `make -C test` runs the protocol logic on the PC (381 checks pass).
 - `check-script`: `check.py` written; its decoding and checks pass on the firmware's reports
   (`make -C test`). Not yet run against a device.
+- `lockkeys`: `tools/lockkeys.py` for Needs the board step 5; not yet run (needs sudo).
 - Meanwhile: the no-board items in PLAN.md (When the board arrives), one branch each (PLAN.md,
   Branches).
 - Next (boards here): follow PLAN.md, When the board arrives, Needs the board, steps 1–7.
@@ -50,3 +51,6 @@
   firmware's reports through the kernel's HID usage table to the decoder (catches key-map mistakes:
   checked by swapping a key). `make -C test`: 381 + 11 pass.
 - 2026-12-21 — PLAN.md: "Needs the board" expanded into steps (branch `board-steps`).
+- 2026-12-21 — `tools/lockkeys.py` (branch `lockkeys`): a uinput keyboard presses the lock keys at
+  random so that the desktop (GNOME, Wayland here) pushes lock LEDs to digikbd, which it watches
+  for the arming pattern. Replaces pressing real Num/Scroll Lock keys in step 5. Untested: needs sudo.
