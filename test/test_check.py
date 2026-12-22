@@ -11,11 +11,14 @@ So this also checks the firmware's US key map against check.py's.
   make -C test check-py
 """
 
+import contextlib
+import io
 import json
 import os
 import subprocess
 import sys
 import unittest
+from types import SimpleNamespace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -146,6 +149,116 @@ class DecoderProblems(unittest.TestCase):
     def test_unknown_key_noted(self):
         d = decode([(1, 1), (1, 0)])          # Esc
         self.assertTrue(any("unexpected" in p for p in d.problems))
+
+
+class FakeDigikbd:
+    """Stands in for the evdev device in check.run(). It follows the LED states
+    the script sets (one per SYN) through the arming sequence, and answers with
+    the firmware's reports as key events. faults: "unarmed" (also answers
+    without arming), "same_r" (R never changes), "stall" (the first response
+    stops half way)."""
+
+    R_NAMES = ["R_12345678", "R_deadbeef"]
+
+    def __init__(self, reports, faults=()):
+        self.reports, self.faults = reports, set(faults)
+        self.fd, self._w = os.pipe()
+        self.pending = {}
+        self.queue = []
+        self.state, self.cmd, self.mode = 0, 0, "idle"
+        self.r_count = 0
+        self.stalled = False
+
+    def write(self, etype, code, value):
+        assert etype == check.ecodes.EV_LED
+        self.pending[code] = value
+
+    def syn(self):
+        bits = {check.ecodes.LED_NUML: 1, check.ecodes.LED_CAPSL: 2, check.ecodes.LED_SCROLLL: 4}
+        new = self.state
+        for code, value in self.pending.items():
+            new = new | bits[code] if value else new & ~bits[code]
+        self.pending = {}
+        if new != self.state:
+            self.state = new
+            self.settled(new)
+
+    def settled(self, s):
+        if self.mode == "saw7" and s == 0:
+            self.mode = "armed"
+        elif self.mode == "armed" and s in (1, 4, 5, 7):
+            self.mode, self.cmd = "cmd", s
+        elif self.mode == "cmd" and s == 0:
+            self.mode = "idle"
+            self.respond(self.cmd)
+        elif "unarmed" in self.faults and self.mode == "idle" and s == 0 and self.cmd_prev in (1, 4, 5):
+            self.respond(self.cmd_prev)
+        else:
+            self.mode = "saw7" if s == 7 else "idle"
+        self.cmd_prev = s
+
+    cmd_prev = 0
+
+    def respond(self, cmd):
+        if cmd == 5:
+            name = self.R_NAMES[0 if "same_r" in self.faults else self.r_count % 2]
+            self.r_count += 1
+        else:
+            name = {1: "A", 4: "B", 7: "V"}[cmd]
+        events = reports_to_events(self.reports[name])
+        if "stall" in self.faults and not self.stalled:
+            self.stalled = True
+            events = events[:len(events) // 2]
+        self.queue += events
+        os.write(self._w, b"x")
+
+    def read(self):
+        os.read(self.fd, 4096)
+        events, self.queue = self.queue, []
+        return [SimpleNamespace(type=check.ecodes.EV_KEY, code=c, value=v) for c, v in events]
+
+
+class RunWithFakeDevice(unittest.TestCase):
+    """check.run() end to end, against FakeDigikbd, with short hold times."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.reports = firmware_reports()
+
+    def setUp(self):
+        self.saved = check.HOLD_S, check.QUIET_S, check.RESPONSE_TIMEOUT_S
+        check.HOLD_S, check.QUIET_S, check.RESPONSE_TIMEOUT_S = 0.001, 0.02, 0.2
+
+    def tearDown(self):
+        check.HOLD_S, check.QUIET_S, check.RESPONSE_TIMEOUT_S = self.saved
+
+    def run_check(self, faults=(), runs=2):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ok = check.run(FakeDigikbd(self.reports, faults), runs)
+        return ok, out.getvalue()
+
+    def test_pass(self):
+        ok, out = self.run_check()
+        self.assertTrue(ok, out)
+        self.assertIn("R values all differ", out)
+
+    def test_unarmed_fails(self):
+        ok, out = self.run_check(["unarmed"])
+        self.assertFalse(ok, out)
+        self.assertIn("without being armed", out)
+
+    def test_same_r_fails(self):
+        ok, out = self.run_check(["same_r"])
+        self.assertFalse(ok, out)
+        self.assertIn("R repeated", out)
+
+    def test_stall_fails_once(self):
+        ok, out = self.run_check(["stall"])
+        self.assertFalse(ok, out)
+        self.assertIn("no response", out)
+        self.assertIn("typed outside a response", out)
+        self.assertEqual(out.count("FAIL "), 2, out)   # the stall and its leftovers, nothing else
 
 
 if __name__ == "__main__":

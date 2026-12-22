@@ -198,6 +198,9 @@ class Keyboard:
 
     def ask(self, cmd):
         """Arm and send cmd. Returns (line or None, seconds from the 0 to the Enter)."""
+        stray = self.quiet(0)            # left over from a stalled or extra response
+        if stray:
+            self.decoder.problems.append(f"typed outside a response: {stray!r}")
         self.send(cmd)
         start = time.monotonic()
         end = start + RESPONSE_TIMEOUT_S

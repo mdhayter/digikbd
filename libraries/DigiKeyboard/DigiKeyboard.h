@@ -35,6 +35,9 @@ typedef struct {
 // static keyboard_report_t keyboard_report; // sent to PC
  static volatile uchar ledState = 0xff; // received from PC
  static uchar idleRate; // repeat rate for keyboards in 4 ms units
+ // digikbd 2026-12-21: added. Boot devices must support GET/SET_PROTOCOL (HID 1.11, 7.2.5-6);
+ // the report is the boot report in both protocols, so the value is only stored and returned.
+ static uchar protocolValue = 1; // 0 boot, 1 report
 
 
 #define NUM_LOCK (1<<0)
@@ -202,6 +205,12 @@ extern "C"{
             return 1;
         case USBRQ_HID_SET_IDLE: // save idle rate as required by spec
             idleRate = rq->wValue.bytes[1];
+            return 0;
+        case USBRQ_HID_GET_PROTOCOL: // digikbd 2026-12-21: added, see protocolValue
+            usbMsgPtr = &protocolValue;
+            return 1;
+        case USBRQ_HID_SET_PROTOCOL: // digikbd 2026-12-21: added, see protocolValue
+            protocolValue = rq->wValue.bytes[0];
             return 0;
         }
     }

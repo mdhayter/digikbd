@@ -141,7 +141,8 @@ repo after `. ./arduino-env-fw-desk.sh`, with the board on a hub port with a pow
    - Unplug and replug: `lsusb` shows 16d0:0753 for about 5 s, then 16c0:27db "DigiKey".
    - `journalctl -k -f` while it attaches: a low-speed device, bound by hid-generic as an input
      device with no errors or resets.
-   - The on-board LED blinks once a second.
+   - The on-board LED blinks once a second. If it does not, the clone may have its LED on P0, not P1
+     (`LED_BUILTIN`); check the board, and change the sketches if so.
    - `./check.py --list` finds the event node without sudo (the udev rule).
 3. **LED round-trips (`bringup/DigiKeyboardLEDs`, never types):**
    - Flash it as in 2.
@@ -206,3 +207,4 @@ Each branch is one commit on top of the one above it. The link compares it with 
 | [`board-steps`](https://github.com/mdhayter/digikbd/compare/check-script...board-steps) | The "needs the board" list as steps to follow when the boards arrive. |
 | [`lockkeys`](https://github.com/mdhayter/digikbd/compare/board-steps...lockkeys) | `tools/lockkeys.py`: lock keys from a virtual keyboard, for step 5 without Num or Scroll Lock keys. |
 | [`power-timing`](https://github.com/mdhayter/digikbd/compare/lockkeys...power-timing) | Item 5: `tools/powertime.py`, power-on to keyboard timing, refusing ports with other devices. |
+| [`review`](https://github.com/mdhayter/digikbd/compare/power-timing...review) | Review fixes: GET/SET_PROTOCOL in the vendored header; `check.py` clears leftovers; an end-to-end test of `check.py` on a fake device. |

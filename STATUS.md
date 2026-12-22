@@ -12,6 +12,7 @@
 - `lockkeys`: `tools/lockkeys.py` for Needs the board step 5. Run by Mark without a board: GNOME
   follows the virtual keys but never lights Scroll Lock, so it cannot arm digikbd.
 - `power-timing`: `tools/powertime.py` for Needs the board step 6.
+- `review`: fixes from reviewing the firmware and `check.py` without a board (see the log).
 - Meanwhile: the no-board items in PLAN.md (When the board arrives), one branch each (PLAN.md,
   Branches).
 - Next (boards here): follow PLAN.md, When the board arrives, Needs the board, steps 1–7.
@@ -67,3 +68,15 @@
   keyboard → event node over N cycles, by uhubctl or by hand. Checks the port holds only the
   Digispark (uhubctl status, USB 3 pair included). Uses the bootloader's appearance as proof of a
   real power cut. Port check tested on canned uhubctl output; the rest needs the board.
+- 2026-12-21 — Review (branch `review`) of the firmware, vendored library and `check.py`:
+  - Fixed: danjovic's header ignored HID GET/SET_PROTOCOL (boot devices must support them; TinyUSB's
+    host sets the protocol). Now handled; marked and listed in VENDORED.md. 4394 B flash, 108 B RAM.
+  - Fixed: `check.py` kept a stalled response's half line and glued it to the next response. It now
+    clears before each command and reports leftovers.
+  - Added: `test/test_check.py` runs `check.run()` end to end on a fake device that answers the LED
+    sequence with the firmware's reports, with faults (unarmed typing, repeated R, a stall). 15 tests.
+  - Checked, fine: V-USB resets the data toggle on SET_CONFIGURATION; avr-libc's EEPROM write masks
+    interrupts for 2 instructions only, and `setup()` stalls `usbPoll()` at most 4 × 3.4 ms;
+    `check.py`'s grab also blocks the desktop's LED writes (input_inject_event ignores non-grabbers).
+  - Left: GET_REPORT zeroes part of the live report buffer (Linux does not send it); SET_IDLE is
+    stored but not acted on (hosts set 0). Note: some clones have the LED on P0.

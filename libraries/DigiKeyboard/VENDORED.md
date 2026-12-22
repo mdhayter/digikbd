@@ -26,6 +26,7 @@ Each one is marked in the file with a `digikbd 2026-12-21` comment.
 | `DigiKeyboard.h` | `usbHidReportDescriptor` is `uchar`, not `char` | avr-gcc 7 rejects the narrowing in C++; the core does the same |
 | `usbdrv.h` | `usbDescriptorHidReport` declared `uchar`, not `char` | to match |
 | `osccal.c` | `#include "usbdrv.h"` | declares `usbMeasureFrameLength()`; the core does the same |
+| `DigiKeyboard.h` | handles HID GET_PROTOCOL and SET_PROTOCOL (`protocolValue`) | boot devices must (HID 1.11, 7.2.5–6), and TinyUSB's host sets the protocol. Before, SET was acknowledged by accident and GET returned no data. The report is the boot report either way |
 
 ## Checked
 - Report descriptor: 63 bytes, a boot keyboard with a 5-bit LED output (Num, Caps, Scroll, Compose,
