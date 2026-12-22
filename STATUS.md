@@ -1,22 +1,14 @@
 # digikbd status
 
 ## Now
-- Step 1 in progress: tools installed on fw-desk (SETUP.md), `bringup/enumerate` compiles.
-- udev rules installed on fw-desk. Waiting for the Digispark boards to arrive.
-- `vendor-danjovic`: danjovic's library vendored (`libraries/DigiKeyboard/VENDORED.md`, three small
-  fixes for avr-gcc 7); `bringup/DigiKeyboardLEDs` compiles.
-- `firmware`: protocol v1 in `digikbd/` (logic in plain C, `proto.c`); 4362 bytes flash, 106 RAM.
-- `host-test`: `make -C test` runs the protocol logic on the PC (381 checks pass).
-- `check-script`: `check.py` written; its decoding and checks pass on the firmware's reports
-  (`make -C test`). Not yet run against a device.
-- `lockkeys`: `tools/lockkeys.py` for Needs the board step 5. Run by Mark without a board: GNOME
-  follows the virtual keys but never lights Scroll Lock, so it cannot arm digikbd.
-- `power-timing`: `tools/powertime.py` for Needs the board step 6.
-- `review`: fixes from reviewing the firmware and `check.py` without a board (see the log).
-- `readme`: README with a quick start and the repo layout.
-- Meanwhile: the no-board items in PLAN.md (When the board arrives), one branch each (PLAN.md,
-  Branches).
-- Next (boards here): follow PLAN.md, When the board arrives, Needs the board, steps 1–7.
+- Waiting for the Digispark boards. Tools and udev rules are installed on fw-desk (SETUP.md).
+- All the work that needs no board is done, one branch each, stacked (PLAN.md, Branches): vendored
+  library, firmware (4394 B flash, 108 B RAM), host tests (`make -C test`: 381 checks, 15 tests),
+  `check.py`, `tools/lockkeys.py`, `tools/powertime.py`, review fixes, README. Nothing has run on a
+  device yet. `main` is still at the repo setup.
+- Seen without a board: GNOME (Wayland) never lights Scroll Lock, so it cannot arm digikbd.
+- Next (boards here): PLAN.md, When the board arrives, Needs the board, steps 1–7, on the `readme`
+  branch (the tip). Merge into `main` once `check.py` passes on the device.
 
 ## Decisions
 - 2026-12-21 (Mark):
