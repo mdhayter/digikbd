@@ -24,6 +24,11 @@
   - Keep the Micronucleus bootloader.
   - Program and check on the workstation (power-cycle by hand on a hub's port switch), then move the
     device to the board.
+  - Power-cycle experiment (Needs the board, step 6): try the keyboard's built-in hub first. If it
+    does not really switch, use a front port of the workstation, and pause the FPGA tests that need
+    that port until digikbd is done. Port details are in private notes, not here.
+- 2026-12-21: Step 1 flashes `bringup/enumerate` (never sends a key) instead of the core's `Keyboard`
+  example, which types every 5 s and would type into the desktop.
 
 ## Log
 - 2026-12-21 — Repo created: README, PROTOCOL (from the Pavona workspace plan's section 2, now the
