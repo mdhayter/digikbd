@@ -117,7 +117,21 @@ static char hex_digit(uint8_t n)
     return ROM_BYTE(hex + (n & 0x0f));
 }
 
-int16_t proto_char(uint8_t cmd, uint32_t value, uint8_t i)
+// R's body: value (8 hex digits), received (4), damaged, moves, setting (2 each).
+#define R_BODY 22
+static char r_body(const struct proto_r *r, uint8_t i)
+{
+    if (i < 8)
+        return hex_digit(r->value >> (4 * (7 - i)));
+    if (i > 8 && i < 13)
+        return hex_digit(r->received >> (4 * (12 - i)));
+    if (i == 8 || (i - 13) % 3 == 0)
+        return ':';
+    uint8_t v = i < 16 ? r->damaged : i < 19 ? r->moves : r->setting;
+    return hex_digit((i - 13) % 3 == 1 ? v >> 4 : v);
+}
+
+int16_t proto_char(uint8_t cmd, const struct proto_r *r, uint8_t i)
 {
     if (cmd == PROTO_CMD_A)
         return rom_text(text_a, sizeof(text_a) - 1, i);
@@ -144,21 +158,22 @@ int16_t proto_char(uint8_t cmd, uint32_t value, uint8_t i)
         return i == n + 1 ? '\n' : -1;
     }
 
-    // R: 8 hex digits, ':', 2 hex digits of CRC-8 over those 8 characters, '>'
-    if (i < 8)
-        return hex_digit(value >> (4 * (7 - i)));
-    if (i == 8)
+    // R: the body, ':', 2 hex digits of CRC-8 over the body, '>'
+    if (i < R_BODY)
+        return r_body(r, i);
+    i -= R_BODY;
+    if (i == 0)
         return ':';
-    if (i == 9 || i == 10) {
-        uint8_t digits[8];
-        for (uint8_t k = 0; k < 8; k++)
-            digits[k] = hex_digit(value >> (4 * (7 - k)));
-        uint8_t crc = proto_crc8(digits, 8);
-        return hex_digit(i == 9 ? crc >> 4 : crc);
+    if (i == 1 || i == 2) {
+        uint8_t body[R_BODY];
+        for (uint8_t k = 0; k < R_BODY; k++)
+            body[k] = r_body(r, k);
+        uint8_t crc = proto_crc8(body, R_BODY);
+        return hex_digit(i == 1 ? crc >> 4 : crc);
     }
-    if (i == 11)
+    if (i == 3)
         return '>';
-    return i == 12 ? '\n' : -1;
+    return i == 4 ? '\n' : -1;
 }
 
 uint8_t proto_crc8(const uint8_t *data, uint8_t len)

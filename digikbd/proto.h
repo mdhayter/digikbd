@@ -60,9 +60,18 @@ void proto_resync(struct proto *p, uint32_t now, uint8_t leds);
 // Nonzero while armed or holding a command (for an indicator LED).
 uint8_t proto_busy(const struct proto *p);
 
+// What R types. The counts run from power-up and wrap.
+struct proto_r {
+    uint32_t value;                  // random
+    uint16_t received;               // LED reports that arrived intact
+    uint8_t damaged;                 // packets with a bad CRC
+    uint8_t moves;                   // OSCCAL settings tried (tune.h)
+    uint8_t setting;                 // OSCCAL
+};
+
 // Character i of the response to cmd, ending with '\n' (Enter); -1 past the
-// end or for an unknown command. value is the R command's 32-bit value.
-int16_t proto_char(uint8_t cmd, uint32_t value, uint8_t i);
+// end or for an unknown command. r is used by the R command only.
+int16_t proto_char(uint8_t cmd, const struct proto_r *r, uint8_t i);
 
 // CRC-8/SMBUS: polynomial 0x07, init 0, not reflected, no final XOR.
 uint8_t proto_crc8(const uint8_t *data, uint8_t len);

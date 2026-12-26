@@ -3,17 +3,24 @@
 #
 # Host tests:  make -C test
 #   run       the protocol logic (test_proto)
+#   run-tune the OSCCAL search (test_tune)
 #   check-py  check.py's decoding and checks, on the firmware's reports
 
 CFLAGS = -std=c11 -Wall -Wextra -Werror -O2 -g
 
-all: run check-py
+all: run run-tune check-py
 
 test_proto: test_proto.c ../digikbd/proto.c ../digikbd/proto.h
 	$(CC) $(CFLAGS) -o $@ test_proto.c ../digikbd/proto.c
 
+test_tune: test_tune.c ../digikbd/tune.c ../digikbd/tune.h
+	$(CC) $(CFLAGS) -o $@ test_tune.c ../digikbd/tune.c
+
 run: test_proto
 	./test_proto
+
+run-tune: test_tune
+	./test_tune
 
 check-py: test_proto
 	python3 test_check.py
@@ -22,6 +29,6 @@ reports.json: test_proto
 	./test_proto --dump > $@
 
 clean:
-	rm -f test_proto reports.json
+	rm -f test_proto test_tune reports.json
 
-.PHONY: all run check-py clean
+.PHONY: all run run-tune check-py clean

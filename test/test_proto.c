@@ -30,11 +30,11 @@ static int checks;
 
 // ---- the response text ---------------------------------------------------
 
-static void response(uint8_t cmd, uint32_t value, char *out, size_t size)
+static void response(uint8_t cmd, const struct proto_r *r, char *out, size_t size)
 {
     size_t n = 0;
     int16_t c;
-    for (uint8_t i = 0; (c = proto_char(cmd, value, i)) >= 0 && n + 1 < size; i++)
+    for (uint8_t i = 0; (c = proto_char(cmd, r, i)) >= 0 && n + 1 < size; i++)
         out[n++] = (char)c;
     out[n] = 0;
 }
@@ -43,7 +43,7 @@ static void test_text(void)
 {
     char buf[256];
 
-    response(PROTO_CMD_A, 0, buf, sizeof(buf));
+    response(PROTO_CMD_A, NULL, buf, sizeof(buf));
     CHECK(!strcmp(buf, "<A:The quick brown fox jumps over the lazy dog 0123456789>\n"), "A: %s", buf);
 
     char want[256] = "<B:";
@@ -51,29 +51,29 @@ static void test_text(void)
     for (int c = 0x21; c <= 0x7e; c++)
         want[n++] = (char)c;
     strcpy(want + n, ">\n");
-    response(PROTO_CMD_B, 0, buf, sizeof(buf));
+    response(PROTO_CMD_B, NULL, buf, sizeof(buf));
     CHECK(!strcmp(buf, want), "B: %s", buf);
     CHECK(strlen(buf) == 3 + 94 + 2, "B length %zu", strlen(buf));
 
-    response(PROTO_CMD_V, 0, buf, sizeof(buf));
+    response(PROTO_CMD_V, NULL, buf, sizeof(buf));
     CHECK(!strcmp(buf, "<V:digikbd 1>\n"), "V: %s", buf);
 
     // R: CRC values from an independent implementation (CRC-8/SMBUS).
-    static const struct { uint32_t value; const char *text; } r[] = {
-        {0x12345678, "<R:12345678:c7>\n"},
-        {0x00000000, "<R:00000000:f9>\n"},
-        {0xdeadbeef, "<R:deadbeef:0a>\n"},
-        {0xffffffff, "<R:ffffffff:8b>\n"},
+    static const struct { struct proto_r r; const char *text; } r[] = {
+        {{0x12345678u, 0x0132, 0x03, 0x02, 0x90}, "<R:12345678:0132:03:02:90:0a>\n"},
+        {{0x00000000u, 0x0000, 0x00, 0x00, 0x00}, "<R:00000000:0000:00:00:00:b2>\n"},
+        {{0xdeadbeefu, 0xffff, 0xff, 0xff, 0x84}, "<R:deadbeef:ffff:ff:ff:84:65>\n"},
+        {{0x0000000fu, 0x0abc, 0x1d, 0x00, 0x0f}, "<R:0000000f:0abc:1d:00:0f:71>\n"},
     };
     for (size_t k = 0; k < sizeof(r) / sizeof(r[0]); k++) {
-        response(PROTO_CMD_R, r[k].value, buf, sizeof(buf));
-        CHECK(!strcmp(buf, r[k].text), "R %08x: %s", r[k].value, buf);
+        response(PROTO_CMD_R, &r[k].r, buf, sizeof(buf));
+        CHECK(!strcmp(buf, r[k].text), "R %08x: %s", r[k].r.value, buf);
     }
 
     for (uint8_t cmd = 0; cmd < 8; cmd++) {
         if (cmd == PROTO_CMD_A || cmd == PROTO_CMD_B || cmd == PROTO_CMD_R || cmd == PROTO_CMD_V)
             continue;
-        CHECK(proto_char(cmd, 0, 0) == -1, "no response for %u", cmd);
+        CHECK(proto_char(cmd, NULL, 0) == -1, "no response for %u", cmd);
     }
 }
 
@@ -362,18 +362,18 @@ static void test_mix(void)
 // [modifier, usage] then a release [0, 0] for every character.
 static void dump(void)
 {
-    static const struct { const char *name; uint8_t cmd; uint32_t value; } r[] = {
-        {"A", PROTO_CMD_A, 0},
-        {"B", PROTO_CMD_B, 0},
-        {"R_12345678", PROTO_CMD_R, 0x12345678},
-        {"R_deadbeef", PROTO_CMD_R, 0xdeadbeef},
-        {"V", PROTO_CMD_V, 0},
+    static const struct { const char *name; uint8_t cmd; struct proto_r r; } r[] = {
+        {"A", PROTO_CMD_A, {0}},
+        {"B", PROTO_CMD_B, {0}},
+        {"V", PROTO_CMD_V, {0}},
+        {"R_12345678", PROTO_CMD_R, {0x12345678u, 0x0132, 0x03, 0x02, 0x90}},
+        {"R_deadbeef", PROTO_CMD_R, {0xdeadbeefu, 0xffff, 0xff, 0xff, 0x84}},
     };
     printf("{\n");
     for (size_t k = 0; k < sizeof(r) / sizeof(r[0]); k++) {
         printf("  \"%s\": [", r[k].name);
         int16_t c;
-        for (uint8_t i = 0; (c = proto_char(r[k].cmd, r[k].value, i)) >= 0; i++) {
+        for (uint8_t i = 0; (c = proto_char(r[k].cmd, &r[k].r, i)) >= 0; i++) {
             uint8_t key = proto_key((char)c);
             printf("%s[%d, %d], [0, 0]", i ? ", " : "", (key & PROTO_KEY_SHIFT) ? 2 : 0,
                    key & ~PROTO_KEY_SHIFT);

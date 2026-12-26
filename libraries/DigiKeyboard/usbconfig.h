@@ -166,6 +166,15 @@ section at the end of this file).
  * for long transfers increases the driver size.
  */
 /* #define USB_RX_USER_HOOK(data, len)     if(usbRxToken == (uchar)USBPID_SETUP) blinkLED(); */
+/* digikbd 2026-12-26: added. Checks the CRC of every packet, in digikbd.ino. Weak, so that
+ * sketches without it (bringup/) still link. */
+#ifndef __ASSEMBLER__
+#ifdef __cplusplus
+extern "C"
+#endif
+void digikbdRxHook(unsigned char *data, unsigned char len) __attribute__((weak));
+#define USB_RX_USER_HOOK(data, len)     if(digikbdRxHook) digikbdRxHook(data, len);
+#endif
 /* This macro is a hook if you want to do unconventional things. If it is
  * defined, it's inserted at the beginning of received message processing.
  * If you eat the received message and don't want default processing to

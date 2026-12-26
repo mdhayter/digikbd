@@ -45,17 +45,20 @@ In short (PROTOCOL.md has the details and the timing): hold each LED state for a
 |---|---|
 | Num | `<A:The quick brown fox jumps over the lazy dog 0123456789>` |
 | Scroll | `<B:` + every character from `!` to `~` + `>` |
-| Num + Scroll | `<R:` + 8 random hex digits + `:` + their CRC-8 + `>` |
+| Num + Scroll | `<R:value:received:damaged:moves:setting:crc>` in hex: a random value, and how well the USB link does |
 | all three | `<V:digikbd 1>` |
+
+A request can be lost now and then (PROTOCOL.md, Lost reports): send some harmless LED changes first, and
+ask again if there is no answer. `check.py` does both, and reports every miss.
 
 ## Layout
 | path | what |
 |---|---|
-| `digikbd/` | the firmware: `digikbd.ino` (USB, EEPROM, timing) and `proto.c` (the protocol logic, plain C) |
+| `digikbd/` | the firmware: `digikbd.ino` (USB, EEPROM, timing), and in plain C `proto.c` (the protocol logic) and `tune.c` (keeping the clock right) |
 | `libraries/DigiKeyboard/` | danjovic's DigiKeyboard and V-USB, vendored with our changes listed in `VENDORED.md` |
 | `bringup/` | sketches for bring-up that never type: `enumerate`, and danjovic's `DigiKeyboardLEDs` |
 | `check.py` | the Linux check of a real device |
-| `test/` | `test_proto.c` (the protocol logic on a PC) and `test_check.py` (`check.py` without a device) |
+| `test/` | `test_proto.c` and `test_tune.c` (the plain C on a PC) and `test_check.py` (`check.py` without a device) |
 | `tools/lockkeys.py` | presses the desktop's lock keys from a virtual keyboard, to show it never types unasked |
 | `tools/powertime.py` | times power-on → bootloader → keyboard |
 | `udev/99-digikbd.rules` | access to the bootloader and the keyboard without root |

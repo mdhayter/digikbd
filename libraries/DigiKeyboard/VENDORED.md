@@ -19,7 +19,7 @@ The folder is named `DigiKeyboard`, after the header, so arduino-cli picks it ov
 arduino-cli's user directory, which `arduino-env-<host>.sh` sets.
 
 ## Changes
-Each one is marked in the file with a `digikbd 2026-12-21` comment.
+Each one is marked in the file with a `digikbd <date>` comment.
 
 | file | change | why |
 |---|---|---|
@@ -27,6 +27,7 @@ Each one is marked in the file with a `digikbd 2026-12-21` comment.
 | `usbdrv.h` | `usbDescriptorHidReport` declared `uchar`, not `char` | to match |
 | `osccal.c` | `#include "usbdrv.h"` | declares `usbMeasureFrameLength()`; the core does the same |
 | `DigiKeyboard.h` | handles HID GET_PROTOCOL and SET_PROTOCOL (`protocolValue`) | boot devices must (HID 1.11, 7.2.5–6), and TinyUSB's host sets the protocol. Before, SET was acknowledged by accident and GET returned no data. The report is the boot report either way |
+| `usbconfig.h` | `USB_RX_USER_HOOK` calls `digikbdRxHook()` if the sketch has one (weak symbol) | V-USB ACKs packets without checking their CRC; `digikbd.ino` checks it, to correct the oscillator (`tune.h`) |
 
 ## Checked
 - Report descriptor: 63 bytes, a boot keyboard with a 5-bit LED output (Num, Caps, Scroll, Compose,

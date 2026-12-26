@@ -4,3 +4,4 @@ build/
 __pycache__/
 test/test_proto
 test/reports.json
+test/test_tune

@@ -5,7 +5,12 @@
 
 Finds the keyboard (16c0:27db), grabs it (EVIOCGRAB) so that its keys never
 reach the desktop, asks for each response through its LEDs, and checks what it
-types: the text, the R value's CRC-8, that R differs between runs, and the time.
+types: the text, R's CRC-8, that R differs between runs, and the time.
+
+The device can lose an LED report (PROTOCOL.md, Lost reports). So this first
+sends some harmless ones, for the device to tune its clock on, and asks once more
+after a miss: no response, or the response to another command. It prints every
+miss, and fails if the second try fails or if there are more than a few.
 
   ./check.py               run every command --runs times
   ./check.py --list        list the digikbd input devices
@@ -31,13 +36,17 @@ NUM, CAPS, SCROLL = 1, 2, 4
 CMD_A, CMD_B, CMD_R, CMD_V = NUM, SCROLL, NUM | SCROLL, NUM | CAPS | SCROLL
 
 HOLD_S = 0.15            # each LED state; PROTOCOL.md asks for at least 100 ms
-RESPONSE_TIMEOUT_S = 5.0
+RESPONSE_TIMEOUT_S = 3.0 # longer than the longest response, and than the arm lasts
 QUIET_S = 1.0            # how long to wait to see that nothing is typed
+WARMUP_CHANGES = 30      # Num on and off, which can never arm the device
+WARMUP_S = 0.033         # between them
+MISS_SHARE = 50          # 1 miss is allowed in this many requests, and always 1
 
 TEXT_A = "<A:The quick brown fox jumps over the lazy dog 0123456789>"
 TEXT_B = "<B:" + "".join(chr(c) for c in range(0x21, 0x7F)) + ">"
 TEXT_V = "<V:digikbd " + PROTOCOL_VERSION + ">"
-R_PATTERN = re.compile(r"<R:([0-9a-f]{8}):([0-9a-f]{2})>")
+R_PATTERN = re.compile(r"<R:(([0-9a-f]{8}):([0-9a-f]{4}):([0-9a-f]{2}):([0-9a-f]{2}):([0-9a-f]{2})):([0-9a-f]{2})>")
+R_FORM = "<R:value 8:received 4:damaged 2:moves 2:setting 2:CRC 2> in hex digits"
 
 
 # ---- decoding keys (US layout) --------------------------------------------
@@ -121,17 +130,34 @@ def check_response(cmd, text):
     if cmd == CMD_R:
         m = R_PATTERN.fullmatch(text)
         if not m:
-            return [f"got {text!r}, want <R:8 hex digits:2 hex digits>"]
+            return [f"got {text!r}, want {R_FORM}"]
         crc = crc8(m.group(1).encode())
-        if int(m.group(2), 16) != crc:
-            return [f"CRC {m.group(2)} in {text!r}, want {crc:02x}"]
+        if int(m.group(7), 16) != crc:
+            return [f"CRC {m.group(7)} in {text!r}, want {crc:02x}"]
         return []
     return [f"no response expected to {cmd}, got {text!r}"]
 
 
 def r_value(text):
     m = R_PATTERN.fullmatch(text)
-    return m.group(1) if m else None
+    return m.group(2) if m else None
+
+
+def r_stats(text):
+    """R's counts since power-up, as (received, damaged, moves, setting)."""
+    m = R_PATTERN.fullmatch(text)
+    return tuple(int(m.group(k), 16) for k in (3, 4, 5, 6)) if m else None
+
+
+def stats_since(old, new):
+    """(received, damaged, moves) between two R responses; the counts wrap."""
+    return (new[0] - old[0]) & 0xFFFF, (new[1] - old[1]) & 0xFF, (new[2] - old[2]) & 0xFF
+
+
+def is_miss(cmd, line):
+    """A lost LED report, not a typing fault: silence, or another command's response."""
+    return line is None or any(c != cmd and not check_response(c, line)
+                               for c in (CMD_A, CMD_B, CMD_R, CMD_V))
 
 
 # ---- the device --------------------------------------------------------------
@@ -196,6 +222,13 @@ class Keyboard:
             self.dev.write(ecodes.EV_LED, led, 0)
         self.dev.syn()
 
+    def warm_up(self):
+        """Harmless LED reports, for the device to find a clock setting on."""
+        for i in range(WARMUP_CHANGES):
+            self.dev.write(ecodes.EV_LED, ecodes.LED_NUML, 1 - i % 2)
+            self.dev.syn()
+            self.pump(WARMUP_S)
+
     def ask(self, cmd):
         """Arm and send cmd. Returns (line or None, seconds from the 0 to the Enter)."""
         stray = self.quiet(0)            # left over from a stalled or extra response
@@ -235,12 +268,26 @@ def run(dev, runs):
         fail(f"typed before being asked: {left!r}")
 
     names = {CMD_A: "A", CMD_B: "B", CMD_R: "R", CMD_V: "V"}
+    misses = []
+
+    def request(cmd):
+        """Ask, and once more after a miss. Returns (line or None, seconds)."""
+        for _ in range(2):
+            line, secs = kb.ask(cmd)
+            if not is_miss(cmd, line):
+                return line, secs
+            misses.append(names[cmd])
+            print(f"  {names[cmd]}: MISS, {'no response' if line is None else f'got {line!r}'}")
+        fail(f"{names[cmd]}: missed twice in a row")
+        return None, None
+
+    kb.warm_up()
+    first = last = None
     for n in range(runs):
         print(f"run {n + 1}/{runs}")
         for cmd in (CMD_V, CMD_A, CMD_B, CMD_R):
-            line, secs = kb.ask(cmd)
+            line, secs = request(cmd)
             if line is None:
-                fail(f"{names[cmd]}: no response in {RESPONSE_TIMEOUT_S} s")
                 continue
             problems = check_response(cmd, line)
             rate = (len(line) + 1) / secs if secs else 0
@@ -250,7 +297,24 @@ def run(dev, runs):
                 fail(f"{names[cmd]}: {p}")
             if cmd == CMD_R and not problems:
                 r_values.append(r_value(line))
+                last = r_stats(line)
+                first = first or last
             kb.pump(0.1)
+
+    # Do reports sent one at a time all arrive? R before and after, and at least one
+    # report for each of its 4 LED states (Linux may send more).
+    before, _ = request(CMD_R)
+    kb.warm_up()
+    after, _ = request(CMD_R)
+    if before and after and not check_response(CMD_R, before) + check_response(CMD_R, after):
+        last = r_stats(after)
+        got, bad, _ = stats_since(r_stats(before), last)
+        print(f"link: sent {WARMUP_CHANGES} reports and an R request ({WARMUP_CHANGES + 4} or more), "
+              f"{got} arrived, {bad} damaged")
+    if first and last:
+        got, bad, moves = stats_since(first, last)
+        print(f"device: {got} reports arrived, {bad} packets damaged, {moves} clock moves, "
+              f"setting {last[3]}")
 
     print("negative checks")
     kb.send(CMD_A, arm=False)
@@ -273,7 +337,11 @@ def run(dev, runs):
     for p in sorted(set(kb.decoder.problems)):
         fail(p)
 
-    print("PASS" if not failures else f"FAIL: {len(failures)} problems")
+    allowed = max(1, 4 * runs // MISS_SHARE)
+    if len(misses) > allowed:
+        fail(f"{len(misses)} misses, more than {allowed}: {' '.join(misses)}")
+    note = f" ({len(misses)} missed and asked again: {' '.join(misses)})" if misses else ""
+    print("PASS" + note if not failures else f"FAIL: {len(failures)} problems")
     return not failures
 
 

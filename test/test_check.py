@@ -14,6 +14,7 @@ So this also checks the firmware's US key map against check.py's.
 import contextlib
 import io
 import json
+import multiprocessing
 import os
 import subprocess
 import sys
@@ -110,6 +111,7 @@ class FirmwareResponses(unittest.TestCase):
             text = self.line(name)
             self.assertEqual(check.check_response(check.CMD_R, text), [])
             self.assertEqual(check.r_value(text), value)
+        self.assertEqual(check.r_stats(self.line("R_12345678")), (0x132, 3, 2, 0x90))
 
     def test_left_shift_only(self):
         for name, reports in self.reports.items():
@@ -123,11 +125,25 @@ class Checks(unittest.TestCase):
         self.assertEqual(check.crc8(b"12345678"), 0xC7)
 
     def test_r_bad_crc(self):
-        self.assertEqual(check.check_response(check.CMD_R, "<R:12345678:c7>"), [])
-        self.assertTrue(check.check_response(check.CMD_R, "<R:12345678:c8>"))
-        self.assertTrue(check.check_response(check.CMD_R, "<R:1234567:c7>"))
-        self.assertTrue(check.check_response(check.CMD_R, "<R:1234567G:c7>"))
-        self.assertTrue(check.check_response(check.CMD_R, "<R:12345678:C7>"))
+        self.assertEqual(check.check_response(check.CMD_R, "<R:12345678:0132:03:02:90:0a>"), [])
+        self.assertTrue(check.check_response(check.CMD_R, "<R:12345678:0132:03:02:90:0b>"))
+        self.assertTrue(check.check_response(check.CMD_R, "<R:1234567:0132:03:02:90:0a>"))
+        self.assertTrue(check.check_response(check.CMD_R, "<R:1234567G:0132:03:02:90:0a>"))
+        self.assertTrue(check.check_response(check.CMD_R, "<R:12345678:0132:03:02:90:0A>"))
+
+    def test_r_counts_are_checked(self):
+        # The CRC covers the counts too, and the old short form is refused.
+        self.assertTrue(check.check_response(check.CMD_R, "<R:12345678:0133:03:02:90:0a>"))
+        self.assertTrue(check.check_response(check.CMD_R, "<R:12345678:c7>"))
+
+    def test_stats_wrap(self):
+        self.assertEqual(check.stats_since((0xFFFE, 0xFF, 1, 131), (3, 1, 1, 132)), (5, 2, 0))
+
+    def test_miss(self):
+        self.assertTrue(check.is_miss(check.CMD_V, None))
+        self.assertTrue(check.is_miss(check.CMD_R, check.TEXT_A))
+        self.assertFalse(check.is_miss(check.CMD_A, check.TEXT_A))
+        self.assertFalse(check.is_miss(check.CMD_A, check.TEXT_A[:-3] + ">"))   # a typing fault
 
     def test_wrong_text(self):
         self.assertTrue(check.check_response(check.CMD_A, check.TEXT_A.lower()))
@@ -156,9 +172,11 @@ class FakeDigikbd:
     the script sets (one per SYN) through the arming sequence, and answers with
     the firmware's reports as key events. faults: "unarmed" (also answers
     without arming), "same_r" (R never changes), "stall" (the first response
-    stops half way)."""
+    stops half way), "miss1" / "miss3" (every 5th request goes unanswered, the
+    first 1 or 3 times), "other" (one R is answered with A), "no_b" (B is never
+    answered), "garble" (one A has a wrong character)."""
 
-    R_NAMES = ["R_12345678", "R_deadbeef"]
+    USAGE = {code: usage for usage, code in HID_KEYBOARD.items() if usage != 0x32}
 
     def __init__(self, reports, faults=()):
         self.reports, self.faults = reports, set(faults)
@@ -166,8 +184,8 @@ class FakeDigikbd:
         self.pending = {}
         self.queue = []
         self.state, self.cmd, self.mode = 0, 0, "idle"
-        self.r_count = 0
-        self.stalled = False
+        self.r_count = self.requests = self.missed = self.received = 0
+        self.stalled = self.othered = self.garbled = False
 
     def write(self, etype, code, value):
         assert etype == check.ecodes.EV_LED
@@ -181,6 +199,7 @@ class FakeDigikbd:
         self.pending = {}
         if new != self.state:
             self.state = new
+            self.received += 1
             self.settled(new)
 
     def settled(self, s):
@@ -200,17 +219,37 @@ class FakeDigikbd:
     cmd_prev = 0
 
     def respond(self, cmd):
+        self.requests += 1
+        limit = 1 if "miss1" in self.faults else 3 if "miss3" in self.faults else 0
+        if self.missed < limit and self.requests % 5 == 0:
+            self.missed += 1
+            return
+        if cmd == 4 and "no_b" in self.faults:
+            return
+        if cmd == 5 and "other" in self.faults and not self.othered:
+            self.othered, cmd = True, 1
         if cmd == 5:
-            name = self.R_NAMES[0 if "same_r" in self.faults else self.r_count % 2]
-            self.r_count += 1
+            self.r_count += 0 if "same_r" in self.faults else 1
+            body = f"{0x1234567 + self.r_count:08x}:{self.received & 0xffff:04x}:00:00:84"
+            events = self.typed(f"<R:{body}:{check.crc8(body.encode()):02x}>")
+        elif cmd == 1 and "garble" in self.faults and not self.garbled:
+            self.garbled = True
+            events = self.typed(check.TEXT_A.replace("quick", "quack"))
         else:
-            name = {1: "A", 4: "B", 7: "V"}[cmd]
-        events = reports_to_events(self.reports[name])
+            events = reports_to_events(self.reports[{1: "A", 4: "B", 7: "V"}[cmd]])
         if "stall" in self.faults and not self.stalled:
             self.stalled = True
             events = events[:len(events) // 2]
         self.queue += events
         os.write(self._w, b"x")
+
+    def typed(self, text):
+        keys = {c: (code, s) for code, pair in check.US_KEYS.items() for s, c in enumerate(pair)}
+        reports = []
+        for c in text:
+            code, shift = keys[c]
+            reports += [[2 if shift else 0, self.USAGE[code]], [0, 0]]
+        return reports_to_events(reports + [[0, 0x28], [0, 0]])
 
     def read(self):
         os.read(self.fd, 4096)
@@ -226,11 +265,11 @@ class RunWithFakeDevice(unittest.TestCase):
         cls.reports = firmware_reports()
 
     def setUp(self):
-        self.saved = check.HOLD_S, check.QUIET_S, check.RESPONSE_TIMEOUT_S
-        check.HOLD_S, check.QUIET_S, check.RESPONSE_TIMEOUT_S = 0.001, 0.02, 0.2
+        self.saved = check.HOLD_S, check.QUIET_S, check.RESPONSE_TIMEOUT_S, check.WARMUP_S
+        check.HOLD_S, check.QUIET_S, check.RESPONSE_TIMEOUT_S, check.WARMUP_S = 0.001, 0.02, 0.2, 0
 
     def tearDown(self):
-        check.HOLD_S, check.QUIET_S, check.RESPONSE_TIMEOUT_S = self.saved
+        check.HOLD_S, check.QUIET_S, check.RESPONSE_TIMEOUT_S, check.WARMUP_S = self.saved
 
     def run_check(self, faults=(), runs=2):
         out = io.StringIO()
@@ -242,6 +281,8 @@ class RunWithFakeDevice(unittest.TestCase):
         ok, out = self.run_check()
         self.assertTrue(ok, out)
         self.assertIn("R values all differ", out)
+        self.assertIn("34 arrived, 0 damaged", out)
+        self.assertNotIn("MISS", out)
 
     def test_unarmed_fails(self):
         ok, out = self.run_check(["unarmed"])
@@ -258,8 +299,55 @@ class RunWithFakeDevice(unittest.TestCase):
         self.assertFalse(ok, out)
         self.assertIn("no response", out)
         self.assertIn("typed outside a response", out)
-        self.assertEqual(out.count("FAIL "), 2, out)   # the stall and its leftovers, nothing else
+        self.assertEqual(out.count("FAIL "), 1, out)   # its leftovers: half a response is no miss
+
+    def test_one_miss_is_asked_again(self):
+        for fault in ("miss1", "other"):
+            ok, out = self.run_check([fault])
+            self.assertTrue(ok, out)
+            self.assertEqual(out.count("MISS"), 1, out)
+            self.assertIn("PASS (1 missed", out)
+
+    def test_many_misses_fail(self):
+        ok, out = self.run_check(["miss3"], runs=4)
+        self.assertFalse(ok, out)
+        self.assertIn("3 misses, more than 1", out)
+
+    def test_miss_twice_fails(self):
+        ok, out = self.run_check(["no_b"], runs=1)
+        self.assertFalse(ok, out)
+        self.assertIn("B: missed twice in a row", out)
+
+    def test_garbled_text_is_not_a_miss(self):
+        ok, out = self.run_check(["garble"])
+        self.assertFalse(ok, out)
+        self.assertNotIn("MISS", out)
+        self.assertIn("quack", out)
+
+
+def run_one(name):
+    result = unittest.TestResult()
+    unittest.defaultTestLoader.loadTestsFromName(name, sys.modules[__name__]).run(result)
+    return name, result.testsRun, [text for _, text in result.failures + result.errors]
+
+
+def run_all():
+    """Every test in its own process, 8 at a time: they mostly wait. With arguments
+    (a test's name, -v), unittest runs them one by one instead."""
+    names = [f"{type(t).__name__}.{t._testMethodName}"
+             for group in unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__])
+             for t in group]
+    firmware_reports()                    # builds test_proto once, if needed
+    with multiprocessing.get_context("fork").Pool(8) as pool:
+        results = pool.map(run_one, names, chunksize=1)
+    bad = [(name, texts) for name, _, texts in results if texts]
+    for name, texts in bad:
+        print(f"FAIL {name}\n" + "\n".join(texts))
+    print(f"check.py: {sum(n for _, n, _ in results)} tests, {len(bad)} failures")
+    return 1 if bad or not names else 0
 
 
 if __name__ == "__main__":
-    unittest.main()
+    if len(sys.argv) > 1:
+        unittest.main()
+    sys.exit(run_all())

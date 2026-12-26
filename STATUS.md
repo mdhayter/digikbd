@@ -1,14 +1,21 @@
 # digikbd status
 
 ## Now
-- The firmware works on the first board (PLAN.md, Needs the board, steps 1–5): `check.py --runs 20`
-  passes, and nothing is typed unasked. Merged into `main` on 2026-12-26.
+- The firmware runs on four boards. `check.py --runs 20` passes on three; the fourth missed 1 of 80
+  requests, then passed a repeat. The first also passed the rest of steps 1–5 (PLAN.md, Needs the
+  board). None typed unasked.
+- **Open:** LED reports are sometimes lost, rarely after a power-on (1 request in about 700), often
+  after an uploader start. Decide before tagging `v1`: fix it, or tell hosts to retry.
+  Merged into `main` on 2026-12-26.
 - Replug the board after every flash: started by the uploader it loses LED reports (SETUP.md). Cause
   unknown.
 - Step 6: power-on to keyboard is timed by hand, about 6.5 s. Still to do: a port that really switches
   power, for `tools/powertime.py --port`. The keyboard's built-in hub does not work with the board.
 - PROTOCOL.md is unchanged. PLAN.md step 6 wants the timing recorded there: decide with Mark.
-- Next: the other boards (none tried yet), then the `v1` tag (PLAN.md step 6).
+- Branch `clock-tune`: the firmware moves OSCCAL when reports arrive damaged (`digikbd/tune.c`). Better,
+  but not a cure: board 3 still misses about 1 request in 100. So hosts warm
+  up and ask again after a miss, and R reports the link's counts. The new R has not run on a board yet.
+- Next: the lost reports (branch `clock-tune`), then the `v1` tag (PLAN.md step 6).
 - GNOME (Wayland) never lights Scroll Lock, so it cannot arm digikbd.
 
 ## Decisions
@@ -25,6 +32,9 @@
     that port until digikbd is done. Port details are in private notes, not here.
 - 2026-12-21: Step 1 flashes `bringup/enumerate` (never sends a key) instead of the core's `Keyboard`
   example, which types every 5 s and would type into the desktop.
+
+- 2026-12-26 (Mark): protocol version 1 is a draft until the `v1` tag, since nothing outside this repo has
+  used it. So R's longer form (link counts and clock setting) changes version 1, not a new version.
 
 ## Log
 - 2026-12-21 — Repo created: README, PROTOCOL (from the Pavona workspace plan's section 2, now the
@@ -129,3 +139,79 @@
   5.81–6.03, keyboard appears 6.37–6.41, event node 6.47–6.52. Bootloader on the bus 4.79–5.07. All
   within the 8 s that PROTOCOL.md tells hosts to allow. Not done: a port that really switches power.
 - 2026-12-26 — Merged `readme` (all the stacked branches) into `main`, fast-forward.
+- 2026-12-26 — Second board: same bootloader (1.6, 6012 bytes free). `digikbd` flashed, replugged, then
+  `./check.py --runs 20` PASS, 80 of 80, no kernel errors. As on the first board, the uploader lost the
+  device during the erase and reconnected. Started by the uploader, before the replug, it enumerated
+  with a 5 s stall before the input device appeared; after the replug there was none. That start was not
+  measured further.
+- 2026-12-26 — Third board: same bootloader (1.6, 6012 bytes free). Flashed with no lost connection
+  during the erase, replugged, then `./check.py --runs 20` PASS, 80 of 80, no kernel errors.
+- 2026-12-26 — Fourth board: same bootloader. Flashed and replugged; `./check.py --runs 20` FAIL: 79 of
+  80, one A with no response in run 5. A repeat on the same connection: PASS, 80 of 80. No kernel errors
+  in either. Probably the same lost LED report as after an uploader start, only rarer; not proved. So
+  a power-on start is not immune: over the four boards, 1 of 704 requests failed.
+- 2026-12-26 — Lost reports, branch `clock-tune`: a `DIGIKBD_DIAG` build makes R type OSCCAL, a clock
+  measurement, and counts of received packets. First board (15 earlier starts, so its count read 15):
+  - Uploader start: OSCCAL 133. 12 of 43 requests failed in 76 s. Bad CRC16s: 1 in the first 13 s, 87 by
+    70 s; 69 of 371 SET_REPORTs lost their data. So reports arrive damaged and V-USB drops them.
+  - Power-on: OSCCAL 132. 140 of 140 in 120 s, no bad CRC.
+  - So one OSCCAL step apart, one start is bad and the other is good (one start of each).
+  - The clock measurement (`digikbd/clock.c`) is wrong: it read about -2.3 % in the bad start and -2.7 %
+    in the good one. A bug: it read Timer 0, but the core counts on Timer 1 on the ATtiny85. Fixed;
+    not yet measured again. Correcting from the wrong values would have raised OSCCAL, towards the bad
+    setting. `CLOCK_TUNE` is off by default and was never flashed.
+  - `DIGIKBD_SWEEP` build (counts damaged reports at each OSCCAL near the calibrated one): the first run
+    is void, for the same timer bug.
+  - Second run, timer fixed (first board, uploader start, calibrated to 132), 3 s at each setting with
+    an LED change every 20 ms. Bad CRCs / SET_REPORTs seen / their data:
+    128: 211/211/0. 129: 219/219/0. 130: nothing received. 131: 0/153/153. 132: 0/141/141.
+    133: 179/179/5. 134: 240/220/34. 135 to 137: mostly nothing or bad.
+  - So only two settings work, 131 and 132. The calibration has ended on 131, 132 and 133 on this board
+    in different starts, so it can miss, and any drift can carry a good start out of the window.
+  - The clock reading is still not trusted: it is typed in one byte and may have wrapped (+2.34 % or
+    -2.78 %), and neither fits a setting that receives well.
+- 2026-12-26 — Self-correction (`digikbd/tune.c`, `test/test_tune.c`: 209 checks), instead of measuring the
+  clock (removed). Every packet's CRC16 is checked in `USB_RX_USER_HOOK`. After a damaged packet the
+  firmware tries OSCCAL -1, +1, -2, +2 around the present value, and keeps one once 2 data packets
+  arrive intact. An empty report after each move shows whether the host's polls are heard; if not, it
+  moves on after 100 ms. 4868 B flash, 123 B RAM.
+  - First board, uploader start: 140 of 140, but it started at 131 and nothing was damaged: no proof.
+  - `DIGIKBD_INJECT` build (puts OSCCAL off by +1, +2, -1, -2 in turn every 12 s), 2 minutes: 116 of 121.
+    Every 1-step fault stayed within 131 to 132 and did no harm. The 2-step ones (134 or 129) damaged 3
+    reports each; four of four recovered, after 0, 1, 2 and 1 failed requests. A fifth came as the run ended.
+  - Not covered: a setting where nothing at all is received (130 on this board). The search starts only
+    from a damaged packet, so it would then depend on the host resetting the device.
+  - Normal build of the self-correcting firmware, first board, uploader start with no replug:
+    `./check.py --runs 20` PASS, 80 of 80, no kernel errors. The old firmware failed this start twice in
+    two tries; but some starts land on a good setting by themselves, so one pass is not proof.
+  - Fourth board, same build and start: PASS, 80 of 80.
+  - Third board, same build and start: FAIL, 77 of 80. Run 6: A had no response. Run 18: V (LEDs 7) was
+    answered with A (LEDs 1). Run 19: R had no response. No kernel errors. With the old firmware this
+    board passed 80 of 80 after a power-on; it was never measured after an uploader start.
+  - Suspects: `TUNE_GOOD` accepts a setting after only 2 intact packets, so it can settle on one that
+    still loses a few in a hundred; or this board has no clean setting. Not known yet, because the
+    normal build does not report its moves. (Boards told apart by label only.)
+  - Third board again, `DIGIKBD_DIAG` build, uploader start: 129 of 131. Calibrated to 145, moved to 144
+    at once. Two requests failed at 5 and 10 s, when only 2 packets were damaged but about 15 reports
+    never arrived. Then 143, and back to 144 by 18 s; after that 100 s with no loss. So reports can also
+    be missed outright, which leaves no damage to react to (inferred from the counts).
+  - Change: the firmware now sends an empty report every 250 ms; one not collected for 100 ms means that
+    the host's polls are not heard, and starts the search too, faster settings first. Host test: a deaf
+    setting, idle and busy, and a sleeping host. Not yet on a board.
+  - That build on the third board, uploader start: worse, 52 of 69, with about 100 moves in 2 minutes. A
+    bug in the sketch: the wait of a typed report was timed from the last empty one, so after every
+    response the host seemed silent, and the search left a good setting. The host test covers only
+    `tune.c`, not this. Now every report is timed from when it is queued.
+  - Bug fixed, third board, `DIGIKBD_DIAG` build, uploader start: 134 of 135. The first request failed;
+    2 moves, then OSCCAL 144 with no loss for the other 115 s (1 damaged packet in 860 reports). It
+    does not show that the silence check helps: that needs a start on, or a push to, a deaf setting.
+  - Normal build of that version, third board, uploader start: `./check.py --runs 20` FAIL, 79 of 80. An A
+    in run 20 had no response, so not at the start. No kernel errors. With the run before: 213 of 215.
+    Correcting only starts once a report is lost, and V-USB has ACKed it by then, so the firmware cannot
+    get it back: some requests will always need asking again.
+- 2026-12-26 — Protocol 1 changed (draft): R types `<R:value:received:damaged:moves:setting:crc>`, the
+  CRC over all of it. PROTOCOL.md has a new section, Lost reports: warm up, ask again, the empty
+  reports. `check.py` warms up, asks once more after a miss, prints every miss, and fails on a second
+  miss in a row or on more than 1 in 50 (1 is always allowed). It also compares reports sent with
+  reports arrived. The `DIGIKBD_DIAG` and `DIGIKBD_SWEEP` builds are gone; `DIGIKBD_INJECT`,
+  `DIGIKBD_SILENCE=0` and `DIGIKBD_TUNE=0` remain, for tests. Host tests only so far.

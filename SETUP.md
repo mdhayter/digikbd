@@ -45,7 +45,8 @@ Start the upload first, then plug the Digispark in (or power its port) within 60
 
 **Unplug it and plug it in again after every flash** (or power-cycle its port). Started by the uploader
 (`--run`, which `arduino-cli upload` uses), the firmware loses LED reports after the first 20 s or so
-(2 of 2 tries, 2026-12-26; cause unknown). Started by power-on it is reliable (8 of 8).
+(2 of 2 tries, 2026-12-26; cause unknown). Started by power-on it is far better,
+but not perfect: 1 request in about 700 got no response, over four boards.
 
 `bringup/enumerate` enumerates as DigiKeyboard but never sends a key, and `bringup/DigiKeyboardLEDs`
 (danjovic's example) lights the on-board LED with Caps Lock; neither types. The core's own

@@ -2,7 +2,7 @@
 
 How a USB host asks digikbd to type, using nothing but the keyboard's LED output report. This is the
 contract between the firmware here and the tests that use it (for example Wren's USB host tests).
-Protocol version 1.
+Protocol version 1, a draft until the `v1` tag.
 
 ## LEDs
 - The host sets the LEDs with the boot keyboard's output report: a 1-byte HID SET_REPORT (report type
@@ -27,7 +27,7 @@ right case. Commands use Num and Scroll only.
 |---|---|
 | 1 (Num) | `<A:The quick brown fox jumps over the lazy dog 0123456789>` |
 | 4 (Scroll) | `<B:` + every printable US-ASCII character from `!` (0x21) to `~` (0x7e), in order, + `>` |
-| 5 (Num + Scroll) | `<R:` + 8 lowercase hex digits + `:` + 2 lowercase hex digits of CRC-8 + `>` |
+| 5 (Num + Scroll) | `<R:` + 8 random hex digits + `:` + four counts + `:` + CRC-8 + `>`; see The random response |
 | 7 (all) | `<V:digikbd 1>`: the protocol version |
 | 2, 3 or 6 (Caps with others) | nothing; disarms |
 
@@ -40,15 +40,41 @@ right case. Commands use Num and Scroll only.
   below. **V** lets a test check that the firmware speaks the protocol version it expects.
 
 ## The random response
-- **Value:** 32 bits, typed as 8 lowercase hex digits, most significant first.
+`<R:value:received:damaged:moves:setting:crc>`, for example `<R:12345678:0132:03:02:90:0a>`. Every
+field is lowercase hex, most significant digit first, with a fixed number of digits.
+
+| field | digits | what |
+|---|---|---|
+| value | 8 | 32 random bits |
+| received | 4 | LED reports that arrived intact |
+| damaged | 2 | packets that arrived with a bad CRC16 |
+| moves | 2 | times the device tried another clock setting |
+| setting | 2 | the clock setting in use (OSCCAL) |
+| crc | 2 | CRC-8 of everything between `<R:` and the last `:` |
+
+- **Counts:** they run from power-up and wrap to 0, so compare two R responses. A report can also be
+  lost without counting as damaged: compare *received* with the number sent.
+- **Setting:** good values differ between boards, so do not test for one.
 - **CRC-8:** CRC-8/SMBUS (polynomial 0x07, initial value 0x00, not reflected, no final XOR), over the
-  8 hex characters as typed (ASCII). For example, the CRC of `"12345678"` is that algorithm's result
-  over the bytes 0x31 to 0x38.
+  characters as typed (ASCII), the inner colons included.
 - **Source:** the ATtiny85 has no random number generator. The value mixes the timer counts at the
   moment the command settles (the host's timing jitter) with a counter kept in EEPROM and bumped once
   per power-up, so consecutive responses differ.
 - **What the host checks:** the CRC, and that two R responses in one run differ. That shows the text
   is fresh, not stale buffered input.
+
+## Lost reports
+The device's clock is an RC oscillator, and V-USB acknowledges a report before anything checks it. So a
+report can be lost although the host saw it acknowledged. The device then moves its clock to a setting
+that works, but it cannot get the lost report back. A host test should:
+- **Warm up** after the device attaches: send about 30 harmless reports over a second, Num on and off.
+  Without all three LEDs on, nothing can be typed. This gives the device reports to tune on.
+- **Ask again** if no response starts within 2 s of the final 0, or if the response is another
+  command's. Arm from the start. A second miss in a row is a real failure.
+- **Tell whose fault it was:** ask for R before and after, and compare *received* with what was sent.
+
+While it runs, the device also sends an empty report (no keys) about every 250 ms, to see that the host
+still polls it. It means nothing, and a host must accept it.
 
 ## Timing
 - **Typing:** V-USB polls the interrupt endpoint every 10 ms, and each character takes a press and a
