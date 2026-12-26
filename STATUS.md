@@ -1,14 +1,15 @@
 # digikbd status
 
 ## Now
-- Waiting for the Digispark boards. Tools and udev rules are installed on fw-desk (SETUP.md).
-- All the work that needs no board is done, one branch each, stacked (PLAN.md, Branches): vendored
-  library, firmware (4394 B flash, 108 B RAM), host tests (`make -C test`: 381 checks, 15 tests),
-  `check.py`, `tools/lockkeys.py`, `tools/powertime.py`, review fixes, README. Nothing has run on a
-  device yet. `main` is still at the repo setup.
-- Seen without a board: GNOME (Wayland) never lights Scroll Lock, so it cannot arm digikbd.
-- Next (boards here): PLAN.md, When the board arrives, Needs the board, steps 1–7, on the `readme`
-  branch (the tip). Merge into `main` once `check.py` passes on the device.
+- The firmware works on the first board (PLAN.md, Needs the board, steps 1–5): `check.py --runs 20`
+  passes, and nothing is typed unasked. Merged into `main` on 2026-12-26.
+- Replug the board after every flash: started by the uploader it loses LED reports (SETUP.md). Cause
+  unknown.
+- Step 6: power-on to keyboard is timed by hand, about 6.5 s. Still to do: a port that really switches
+  power, for `tools/powertime.py --port`. The keyboard's built-in hub does not work with the board.
+- PROTOCOL.md is unchanged. PLAN.md step 6 wants the timing recorded there: decide with Mark.
+- Next: the other boards (none tried yet), then the `v1` tag (PLAN.md step 6).
+- GNOME (Wayland) never lights Scroll Lock, so it cannot arm digikbd.
 
 ## Decisions
 - 2026-12-21 (Mark):
@@ -74,3 +75,57 @@
   - Left: GET_REPORT zeroes part of the live report buffer (Linux does not send it); SET_IDLE is
     stored but not acted on (hosts set 0). Note: some clones have the LED on P0.
 - 2026-12-21 — README: quick start, the protocol in short, the repo layout (branch `readme`).
+- 2026-12-26 — Step 1: `micronucleus --info` works without sudo on the first board: bootloader 1.6,
+  6012 bytes free, no warnings. On the keyboard's built-in hub (full speed) the same board did not
+  enumerate in two insertions: seen as low speed, then descriptor errors -32 and address errors -71.
+  On another port, behind high-speed hubs, it enumerated at the first try. So that hub, first choice
+  for step 6, looks unusable. All three sketches rebuilt; the firmware (4394 B) fits in 6012.
+- 2026-12-26 — Step 2: `bringup/enumerate` flashed on the first board. The uploader lost the device
+  during the erase, reconnected and finished. Three replugs: each time 16d0:0753 for about 5 s, then
+  16c0:27db "DigiKey", low speed, hid-generic, no errors; about 5.6 s from attach to keyboard. The LED
+  (P1) blinks once a second, and `check.py --list` finds the event node without sudo.
+  - Watch: right after flashing (uploader's `--run`), the first enumeration timed out reading the
+    configuration (-110) and the kernel's retry worked 5 s later. Not seen in the three replugs.
+- 2026-12-26 — Step 3: `bringup/DigiKeyboardLEDs` flashed on the first board (again the uploader lost
+  the device during the erase and reconnected; this time the keyboard enumerated at the first try).
+  With the device grabbed and its LEDs set through evdev, the board's LED followed Caps (3 s and 0.5 s
+  blinks) and stayed off for 10 s of Num + Scroll. Caps Lock on the desktop's own keyboard also lights
+  it: GNOME (Wayland) copies Caps to every keyboard, the traffic that the arming sequence guards
+  against.
+- 2026-12-26 — Step 4: `digikbd` flashed on the first board.
+  - `./check.py` right after flashing: PASS, 53–61 chars/s, R values differ.
+  - `./check.py --runs 20` next: 23 of 80 requests failed. 22 had no response in 5 s; one R (LEDs 5)
+    was answered with A (LEDs 1), so the Scroll change was missed. The other responses were all
+    correct, and the kernel logged no USB errors.
+  - Sending the three LED changes back to back or 8 ms apart makes no difference (7/15 and 8/15 ok):
+    reports are lost at random.
+  - After a replug, same firmware: 97 of 97 V requests, then `./check.py --runs 20` PASS (80 of 80)
+    1.5 to 3.5 minutes after attaching. So it seems to depend on the attach, not on time running.
+  - Suspect, not confirmed: the RC oscillator calibration, which runs once per USB reset
+    (`osccal.c`), sometimes ends on a poor value. V-USB ACKs without checking the CRC
+    (`USB_CFG_CHECK_CRC 0`), so a damaged report is lost silently. The bad attach was the one started
+    by the uploader's `--run`, not by power-on.
+  - Six more replugs: 12 of 12 V requests after each. So 7 of 7 power-on attaches are good, and the one
+    bad attach is the one started by the uploader's `--run`. Next: flash again with `--run` and
+    measure, to see whether that start is the cause. Until then, replug after every flash.
+  - Flashed again with `--run` and measured from the start: bad again. 19 of 19 ok in the first 20 s,
+    then 9/12, 7/10, 4/7 per 20 s (stopped after 10 failures), so it gets worse with time.
+  - Not settled: both bad sessions also began after the board had been unplugged for longer (cooler)
+    than the 3 to 10 s of the good replugs. Calibrating cool and then warming up would explain it
+    too, and would hit ordinary power-ons. Next: power on normally after 5 minutes unplugged, and
+    measure for 2 minutes.
+  - Ordinary power-on after 7 minutes unplugged: 111 of 111 ok over 2 minutes, then `./check.py` PASS.
+    So a cool start is fine, and the difference is the uploader's `--run` start: 2 of 2 bad, against
+    8 of 8 good power-ons. Why is not known. SETUP.md and README.md now say to replug after flashing.
+  - R: 38 values over three starts, none repeated.
+  - Step 4 passes on power-on: `--runs 20` 80 of 80 with no kernel errors, on a port already behind two
+    hubs in a row. Still true: the board does not enumerate on the keyboard's built-in hub.
+- 2026-12-26 — Step 5: Mark ran `tools/lockkeys.py` with the firmware on the board: 232 presses in 60 s,
+  224 LED changes on digikbd, settled states 0 to 3, no arming pattern, and nothing typed in the editor.
+  As expected, GNOME (Wayland) sets only Num and Caps, so this shows that such traffic types nothing; it
+  does not try the arming guard against a desktop that lights Scroll Lock.
+- 2026-12-26 — Step 6, by hand: Mark ran `tools/powertime.py --manual --cycles 5`. Seconds after Enter
+  (so the start includes the hand's delay), minimum to maximum: bootloader appears 0.93–1.04, goes
+  5.81–6.03, keyboard appears 6.37–6.41, event node 6.47–6.52. Bootloader on the bus 4.79–5.07. All
+  within the 8 s that PROTOCOL.md tells hosts to allow. Not done: a port that really switches power.
+- 2026-12-26 — Merged `readme` (all the stacked branches) into `main`, fast-forward.

@@ -43,6 +43,10 @@ arduino-cli upload  --fqbn digistump:avr:digispark-tiny --input-dir  build/enume
 ```
 Start the upload first, then plug the Digispark in (or power its port) within 60 s.
 
+**Unplug it and plug it in again after every flash** (or power-cycle its port). Started by the uploader
+(`--run`, which `arduino-cli upload` uses), the firmware loses LED reports after the first 20 s or so
+(2 of 2 tries, 2026-12-26; cause unknown). Started by power-on it is reliable (8 of 8).
+
 `bringup/enumerate` enumerates as DigiKeyboard but never sends a key, and `bringup/DigiKeyboardLEDs`
 (danjovic's example) lights the on-board LED with Caps Lock; neither types. The core's own
 `Keyboard` example types "Hello Digispark!" every 5 s, so do not flash it on a desktop.
@@ -53,4 +57,8 @@ Start the upload first, then plug the Digispark in (or power its port) within 60
 | fw-desk | `/tools/arduino/2026-12-21` | 2026-12-21 |
 
 ## Bootloader
-`micronucleus --info` on these clones: _to record_ (step 1).
+`micronucleus --info` on these clones (first board, 2026-12-26; the uploader above, without sudo):
+- Firmware version 1.6 (`bcdDevice` 1.06). The uploader recognises it and gives no warnings.
+- 6012 bytes for user programs (94 pages of 64 bytes), less than the 6650 that arduino-cli's size
+  check allows, so check sizes against 6012.
+- Suggested page write sleep 8 ms, erase sleep 752 ms.

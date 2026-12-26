@@ -19,7 +19,8 @@ Set up the tools once per host (SETUP.md), then, from the repo:
 arduino-cli compile --fqbn digistump:avr:digispark-tiny --output-dir build/digikbd digikbd
 arduino-cli upload  --fqbn digistump:avr:digispark-tiny --input-dir  build/digikbd digikbd
 ```
-Start the upload, then plug the Digispark in (or power its port) within 60 s. After that, every
+Start the upload, then plug the Digispark in (or power its port) within 60 s. When it is done, unplug it
+and plug it in again: it is not reliable when the uploader starts it (SETUP.md). After that, every
 power-up spends about 5 s in the bootloader (16d0:0753) before the keyboard (16c0:27db) appears.
 
 Check it from Linux:
