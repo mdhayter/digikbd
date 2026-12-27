@@ -18,6 +18,8 @@
   went dead after a power-on. A hang in V-USB's `osccal.c` is fixed (see the end of the log), but not
   shown to be the cause. All four boards need the new build. Open: on board 1 the first request after a
   power-on was missed twice in a row, with no damaged packets.
+- Branch `toggle-reset` (from `clock-tune`): a first key press lost after a host restart, and typing that
+  waited for ever. Host tests and builds only; not on a board yet.
 - **Not ready for `v1`:** boards can lose part of their firmware, probably when unplugged: their brown-out
   detection is off (read on board 3). Needs fuses set by ISP. Avoid needless unplugging until then.
 - Next: the lost reports (branch `clock-tune`), then the `v1` tag (PLAN.md step 6).
@@ -84,7 +86,7 @@
     clears before each command and reports leftovers.
   - Added: `test/test_check.py` runs `check.run()` end to end on a fake device that answers the LED
     sequence with the firmware's reports, with faults (unarmed typing, repeated R, a stall). 15 tests.
-  - Checked, fine: V-USB resets the data toggle on SET_CONFIGURATION; avr-libc's EEPROM write masks
+  - Checked, fine: V-USB resets the data toggle on SET_CONFIGURATION (**wrong**, see 2026-12-27); avr-libc's EEPROM write masks
     interrupts for 2 instructions only, and `setup()` stalls `usbPoll()` at most 4 × 3.4 ms;
     `check.py`'s grab also blocks the desktop's LED writes (input_inject_event ignores non-grabbers).
   - Left: GET_REPORT zeroes part of the live report buffer (Linux does not send it); SET_IDLE is
@@ -311,3 +313,20 @@
     device's ACK. Not confirmed.
   - The same again without a replug: PASS, 80 of 80, no miss. 4 damaged and 4 moves by its first R, then none
     in 539 reports, at 144. So the calibration change works on a board; the rare misses remain.
+- 2026-12-27 — Branch `toggle-reset`, from a report by another project's USB host test (third board, 685c6a9):
+  - Seen there: after a host restart without a replug, the first key press of the first answer can be lost,
+    with one data toggle error counted by the host. Cause, confirmed in the source: V-USB resets the toggle
+    on SET_INTERFACE but not on SET_CONFIGURATION. The review of 2026-12-21 had this wrong.
+  - Fixed in the vendored `usbdrv.c`: SET_CONFIGURATION resets it, and both requests first drop a report
+    still queued, which would otherwise go out with the wrong toggle.
+  - Also seen there, twice: the host stopped collecting reports in the middle of an answer; the LED stayed
+    on, and the device did not enumerate again until a replug. `send_report()` waited with no limit, and
+    `tune_poll()` does not run meanwhile, so a poor calibration at the restart would never be corrected.
+    That fits, but it is not shown to be the cause.
+  - Now an answer is abandoned when the host resets or configures the device, or leaves a report waiting for
+    1 s. A report with no keys replaces the one waiting, so no key stays down. The clock search no longer
+    takes silence for a deaf setting before the host has configured the device (no test covers this yet).
+  - New host test, `test/test_sketch.cpp`: the sketch and V-USB's C code against a simulated host that checks
+    the toggle. 154 checks pass. With the old driver, or without the drop, it fails; without the abandoning
+    it never ends. 5330 B flash of 6012, 132 B RAM.
+  - To do: on a board, `check.py`, then host restarts without a replug, between and in the middle of answers.

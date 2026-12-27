@@ -204,6 +204,18 @@ static inline void  usbResetDataToggling(void)
 #endif
 }
 
+/* digikbd 2026-12-27: added. Drop a report queued for the old session: resetting the
+ * toggle would send it with the wrong token. Call before usbResetDataToggling(). */
+static inline void  usbDropQueued(void)
+{
+#if USB_CFG_HAVE_INTRIN_ENDPOINT && !USB_CFG_SUPPRESS_INTR_CODE
+    usbTxLen1 = USBPID_NAK;
+#   if USB_CFG_HAVE_INTRIN_ENDPOINT3
+    usbTxLen3 = USBPID_NAK;
+#   endif
+#endif
+}
+
 static inline void  usbResetStall(void)
 {
 #if USB_CFG_IMPLEMENT_HALT && USB_CFG_HAVE_INTRIN_ENDPOINT
@@ -397,11 +409,14 @@ uchar   index = rq->wIndex.bytes[0];
         len = 1;
     SWITCH_CASE(USBRQ_SET_CONFIGURATION)    /* 9 */
         usbConfiguration = value;
+        usbDropQueued();        /* digikbd 2026-12-27: added, with the next line (USB 2.0, 9.1.1.5) */
+        usbResetDataToggling();
         usbResetStall();
     SWITCH_CASE(USBRQ_GET_INTERFACE)        /* 10 */
         len = 1;
 #if USB_CFG_HAVE_INTRIN_ENDPOINT && !USB_CFG_SUPPRESS_INTR_CODE
     SWITCH_CASE(USBRQ_SET_INTERFACE)        /* 11 */
+        usbDropQueued();        /* digikbd 2026-12-27: added */
         usbResetDataToggling();
         usbResetStall();
 #endif

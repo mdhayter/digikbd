@@ -6,3 +6,5 @@ test/test_proto
 test/reports.json
 test/test_tune
 test/test_osccal
+test/test_sketch
+test/*.o

@@ -29,6 +29,7 @@ Each one is marked in the file with a `digikbd <date>` comment.
 | `osccal.c` | the last loop runs 3 times, not while `OSCCAL <= trialValue + 1`; a result more than 3 % off is dropped for the setting from before; the search stops at the first measurement that cannot be a frame | with no frames to measure, `trialValue` was 255 and the loop never ended, with interrupts off: the device was dead until unplugged. It also raised the clock, which must not happen as the power falls |
 | `DigiKeyboard.h` | handles HID GET_PROTOCOL and SET_PROTOCOL (`protocolValue`) | boot devices must (HID 1.11, 7.2.5–6), and TinyUSB's host sets the protocol. Before, SET was acknowledged by accident and GET returned no data. The report is the boot report either way |
 | `usbconfig.h` | `USB_RX_USER_HOOK` calls `digikbdRxHook()` if the sketch has one (weak symbol) | V-USB ACKs packets without checking their CRC; `digikbd.ino` checks it, to correct the oscillator (`tune.h`) |
+| `usbdrv.c` | SET_CONFIGURATION resets the data toggle; it and SET_INTERFACE first drop a queued report (`usbDropQueued()`) | USB requires the reset (USB 2.0, 9.1.1.5). Without it, a host that restarts without a replug can lose the first key press |
 
 ## Checked
 - Report descriptor: 63 bytes, a boot keyboard with a 5-bit LED output (Num, Caps, Scroll, Compose,
