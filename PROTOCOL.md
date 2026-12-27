@@ -69,12 +69,28 @@ report can be lost although the host saw it acknowledged. The device then moves 
 that works, but it cannot get the lost report back. A host test should:
 - **Warm up** after the device attaches: send about 30 harmless reports over a second, Num on and off.
   Without all three LEDs on, nothing can be typed. This gives the device reports to tune on.
+- **Get an early R** straight after the warm-up, to compare later counts with. A miss on it counts too.
 - **Ask again** if no response starts within 2 s of the final 0, or if the response is another
-  command's. Arm from the start. A second miss in a row is a real failure.
-- **Tell whose fault it was:** ask for R before and after, and compare *received* with what was sent.
+  command's. Arm from the start each time. Ask up to three times, and report every miss. Three misses
+  in a row is a failure.
+- **After a double miss, ask for R** and compare its counts with the last R's. Each request sends at
+  least 4 reports, one for each LED state; a host may send more. The R request's own reports count too.
 
-While it runs, the device also sends an empty report (no keys) about every 250 ms, to see that the host
-still polls it. It means nothing, and a host must accept it.
+| since the last R | what it suggests |
+|---|---|
+| *received* rose by less than was sent, and *damaged* rose | reports arrived corrupted: the device's clock, or the host's signal or timing |
+| *received* rose by less than was sent, *damaged* did not | reports never arrived: the host did not send them, or the device did not hear them |
+| *received* rose by at least what was sent | the LED side probably works: look at the LED values and their timing, or at how the host reads key presses |
+
+- **Look for a pattern:** the device's own misses should be rare and scattered. If the same step fails
+  every time, suspect the host. When in doubt, run `check.py` on the same device from Linux.
+
+`check.py` is stricter: it fails on two misses in a row, because it checks the device, where a host test
+checks the host. One double miss from a working device has been seen, on the first request after a
+power-on, with nothing damaged; its cause is not known.
+
+After moving its clock the device sends an empty report (no keys), to see that the host still polls it.
+It means nothing, and a host must accept it.
 
 ## Timing
 - **Typing:** V-USB polls the interrupt endpoint every 10 ms, and each character takes a press and a

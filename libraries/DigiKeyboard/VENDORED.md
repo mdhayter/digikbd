@@ -26,6 +26,7 @@ Each one is marked in the file with a `digikbd <date>` comment.
 | `DigiKeyboard.h` | `usbHidReportDescriptor` is `uchar`, not `char` | avr-gcc 7 rejects the narrowing in C++; the core does the same |
 | `usbdrv.h` | `usbDescriptorHidReport` declared `uchar`, not `char` | to match |
 | `osccal.c` | `#include "usbdrv.h"` | declares `usbMeasureFrameLength()`; the core does the same |
+| `osccal.c` | the last loop runs 3 times, not while `OSCCAL <= trialValue + 1`; a result more than 3 % off is dropped for the setting from before; the search stops at the first measurement that cannot be a frame | with no frames to measure, `trialValue` was 255 and the loop never ended, with interrupts off: the device was dead until unplugged. It also raised the clock, which must not happen as the power falls |
 | `DigiKeyboard.h` | handles HID GET_PROTOCOL and SET_PROTOCOL (`protocolValue`) | boot devices must (HID 1.11, 7.2.5–6), and TinyUSB's host sets the protocol. Before, SET was acknowledged by accident and GET returned no data. The report is the boot report either way |
 | `usbconfig.h` | `USB_RX_USER_HOOK` calls `digikbdRxHook()` if the sketch has one (weak symbol) | V-USB ACKs packets without checking their CRC; `digikbd.ino` checks it, to correct the oscillator (`tune.h`) |
 

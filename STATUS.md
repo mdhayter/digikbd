@@ -14,7 +14,12 @@
 - PROTOCOL.md is unchanged. PLAN.md step 6 wants the timing recorded there: decide with Mark.
 - Branch `clock-tune`: the firmware moves OSCCAL when reports arrive damaged (`digikbd/tune.c`). Better,
   but not a cure: board 3 still misses about 1 request in 100. So hosts warm
-  up and ask again after a miss, and R reports the link's counts. The new R has not run on a board yet.
+  up and ask again after a miss, and R reports the link's counts. Board 1
+  went dead after a power-on. A hang in V-USB's `osccal.c` is fixed (see the end of the log), but not
+  shown to be the cause. All four boards need the new build. Open: on board 1 the first request after a
+  power-on was missed twice in a row, with no damaged packets.
+- **Not ready for `v1`:** boards can lose part of their firmware, probably when unplugged: their brown-out
+  detection is off (read on board 3). Needs fuses set by ISP. Avoid needless unplugging until then.
 - Next: the lost reports (branch `clock-tune`), then the `v1` tag (PLAN.md step 6).
 - GNOME (Wayland) never lights Scroll Lock, so it cannot arm digikbd.
 
@@ -215,3 +220,86 @@
   miss in a row or on more than 1 in 50 (1 is always allowed). It also compares reports sent with
   reports arrived. The `DIGIKBD_DIAG` and `DIGIKBD_SWEEP` builds are gone; `DIGIKBD_INJECT`,
   `DIGIKBD_SILENCE=0` and `DIGIKBD_TUNE=0` remain, for tests. Host tests only so far.
+  - On the third board, uploader start: `./check.py --runs 20` PASS with no miss. Over the run, 483 reports
+    arrived and 2 packets were damaged; 2 moves, ending at 144. Link check: 30 reports and an R request
+    sent, 37 arrived, 0 damaged. R takes 0.53 s.
+- 2026-12-26 — Is the silence check worth keeping? Two runs on the first board, uploader start, OSCCAL
+  knocked by +2, -1, -2, -1 every 12 s (`DIGIKBD_INJECT`), `./check.py --runs 20`:
+  - Without it (`DIGIKBD_SILENCE=0`): 16 misses, 4 of them pairs that missed twice in a row. 533 reports
+    arrived, 28 packets damaged, 28 moves, ending at 132.
+  - With it: 12 misses, 3 of them pairs. 496 reports arrived, 30 packets damaged, 30 moves, ending at 131.
+  - Not clearly better, and in both runs there were as many moves as damaged packets, so nothing shows the
+    check ever acted. Removed, with the 250 ms empty reports and `DIGIKBD_SILENCE`. Kept: one empty
+    report after a move, so that the search does not stop on a setting that hears nothing (130 on the
+    first board). A board that starts on such a setting is not found. The earlier runs on board 3 had the
+    check, so they need repeating.
+- 2026-12-26 — Build without the silence check, first board, normal power-on: `./check.py --runs 20` FAIL. The
+  first V was missed twice in a row, then no miss. 0 packets damaged, 0 moves, OSCCAL 132, no kernel
+  errors: not the clock fault as known. The same first steps, repeated 3 times without a replug, were
+  clean, and no other program changed the LEDs. Next: the same after real replugs.
+  - Eight replugs of that board, 5 requests after each: 39 of 40. Attach 1 lost an A, with 1 damaged packet
+    and 1 move to 132: the clock fault. Attach 2 also made 1 move, and lost nothing. The double miss with
+    no damage did not come back: unexplained, seen once. No other program changed the LEDs.
+  - `check.py` now prints R's counts since power-up at the first R and after a double miss, so that the next one shows
+    whether the reports arrived.
+- 2026-12-26 — PROTOCOL.md, Lost reports (Mark agreed): host tests ask up to three times, not two, and
+  use R's counts to tell the device's misses from the host's. `check.py` still fails on two in a row.
+- 2026-12-26 — Build without the silence check, third board, `./check.py --runs 20` twice, no kernel errors:
+  - Uploader start: PASS, 80 of 80, no miss. 490 reports arrived, 1 damaged, 1 move, 146 to 145.
+  - Power-on: PASS, 80 of 80, no miss. 1 damaged and 1 move before the first R, then none, at 144.
+- 2026-12-26 — The same build, fourth board, power-on: `./check.py --runs 20` PASS, 80 of 80, no miss. 482
+  reports arrived, 0 damaged, 0 moves, OSCCAL 130 (which hears nothing on the first board).
+- 2026-12-26 — The same build, second board, power-on: `./check.py --runs 20` PASS, 80 of 80, no miss. 496
+  reports arrived, 0 damaged, 0 moves, OSCCAL 128. That is the bottom of the ATtiny85's upper range, so
+  on this board the search can only go up (it never crosses to 127).
+- 2026-12-26 — The same build, first board, power-on again: FAIL, nothing answered at all, not even R. The
+  20-round check ran out of time (400 s); a 1-round check after it had 12 misses of 12. It attached with no
+  kernel errors and does not recover by itself. Not known yet: deaf from the start, or after a move by
+  the search. The silence check was removed today, so that decision is open again. Not ready for `v1`.
+  - Still in that state: 10 of 10 reads of the device descriptor fail at once with a protocol error, and
+    the LED is off (idle). So it hears nothing at all, or the firmware has stopped. Next: a USB reset with
+    the power kept on, which makes V-USB calibrate again, then R's counts.
+  - The USB reset did not bring it back: over 6 s of resets by the kernel it never answered. Each reset makes
+    running firmware calibrate again, so it looks like a hang, not a deaf setting.
+  - Found a hang in the vendored V-USB `osccal.c`, in every build so far: if it measures no frames, the
+    search ends at 255, and the last loop's `OSCCAL <= 256` is always true, with interrupts off. A host
+    test of the original code hangs, and the compiled firmware has the same comparison. It fits what
+    was seen (deaf, LED unchanged, no reset helps), but nothing shows that it was the cause.
+  - Fixed: the loop runs 3 times, and a result more than 3 % off keeps the old setting. New host test,
+    `test/test_osccal.c`. The silence check would not have helped with a hang; it stays out.
+- 2026-12-26 — Build with the `osccal.c` fix, first board, power-on: `./check.py --runs 20` PASS, 80 of 80, no
+  miss. 492 reports arrived, 0 damaged, 0 moves, OSCCAL 131. One more replug: 5 of 5. Nine to go.
+  - Two more replugs clean (5 of 5 each), then at the next one the board did not appear at all, not even its
+    bootloader: the hub cannot enable the port ("Maybe the USB cable is bad?"), over and over. Our
+    firmware runs only after the bootloader, so this points to the contact, the hub port or the board.
+    A poor contact could also explain the dead spell and the double miss on this board: open.
+  - Unplugged for some seconds and plugged in again: the same, no bootloader. The power LED is on. Next: the
+    third board in that port, and the first board in another port.
+  - The third board, in the same port: the bootloader and the keyboard appear, but the kernel rejects the
+    keyboard ("item fetching failed at offset 44/63"): its report descriptor arrived damaged, so there is
+    no input device. V-USB does not wait for the host's ACK, so one lost packet towards the host would do
+    that. So the port or its hub is suspect again, and with it today's failures on the first board.
+  - Both boards tried in a second port of that hub, with the same results: one never shows its bootloader,
+    the other fails at the same byte, 44 of 63. So the fault goes with the boards, not the port.
+  - Cause of the third board's failure: **damaged program memory** (confirmed below; the first board's is a guess). Byte 43 of the report descriptor is at 0xc0,
+    the start of a 64-byte flash page. That page blank (0xff) gives exactly "offset 44/63" in a copy of the
+    kernel's parser; a lost 8-byte packet gives no error. The same on the first board would explain the dead
+    spell (cured by flashing again) and the missing bootloader. Our firmware has no SPM instruction; the
+    bootloader does. AVRs without brown-out detection can corrupt flash as the power falls, so every unplug
+    is a chance. To do: read the descriptor back, flash that board again, and read the fuses (the
+    chip can read its own; changing them needs an ISP programmer). Until then the `osccal.c` hang is a real bug, but probably not what stopped the first board.
+  - Confirmed on the third board: 10 of 10 reads of its report descriptor are the same, right up to byte 42
+    and 0xff from byte 43 (flash 0xc0) to the end. The page at 0xc0 is blank.
+- 2026-12-26 — Fuses of the third board, read by a test build (it works again after flashing): lock 0xff,
+  extended 0xfe, high 0xdf, low 0xf1. BODLEVEL is 111: **brown-out detection is off**, and self-programming
+  is on, as the bootloader needs. So corruption as the power falls is possible; it has not been seen
+  happening. The reset pin and SPI programming are enabled, so an ordinary ISP programmer can set the
+  fuses: high 0xdd for 2.7 V (0xdc is 4.3 V, close to what USB power gives). CRC-16 of flash 0x1780 to
+  0x1fff: 0x2597, to compare with other boards.
+  - Idea, not tried: at an unplug the lines look like a USB reset, so `calibrateOscillator()` may run with no
+    frames and raise the clock while the power falls. Stop it at the first measurement that times out.
+  - Board 3 has the fuse-reading build: put the normal one back.
+- 2026-12-26 — Did that: `calibrateOscillator()` stops at the first measurement that is 0 or under a quarter
+  of a frame, and keeps the old setting. `test/test_osccal.c` checks that the clock is never raised
+  without frames. Host tests and builds only: not on a board yet, and not shown to prevent the corruption.
+  Mark has no ISP programmer yet; a USBasp or an Arduino with ArduinoISP would do.

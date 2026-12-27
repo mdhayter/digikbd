@@ -6,8 +6,10 @@
 // calibration can miss them. V-USB ACKs without checking the CRC, so a damaged
 // packet is lost for good; the sketch counts those and gives them to
 // tune_step(), which moves to a neighbouring setting and keeps it once data
-// arrives intact. A setting can also hear nothing at all, which damages nothing:
-// that shows as reports the host does not collect. Plain C, so that it also builds on a PC for the host test.
+// arrives intact. A new setting can also hear nothing at all, which damages
+// nothing: the sketch sends an empty report after each move, and if the host does
+// not collect it, the search goes on. Plain C, so that it also builds on a PC for
+// the host test.
 
 #ifndef DIGIKBD_TUNE_H
 #define DIGIKBD_TUNE_H
@@ -20,15 +22,12 @@ extern "C" {
 
 #define TUNE_GOOD 2                  // keep a setting after this many intact data packets
 #define TUNE_SILENT_MS 100           // a report waiting this long: the host's polls are not heard
-#define TUNE_RETRY_MS 1000           // no setting hears any (host asleep?): wait before trying again
 
 struct tune {
     uint8_t home;                    // the setting to search around
     uint8_t cur;                     // the setting in use
     uint8_t tried;                   // 0: settled at home; else which neighbour
-    int8_t dir;                      // 1: slower neighbours first; -1: faster first
     uint8_t good;                    // intact data packets at this neighbour
-    uint8_t heard;                   // a report was collected since the last full round
     uint8_t moves;                   // settings tried since power-up (wraps)
     uint32_t since;                  // when cur was set (ms)
 };

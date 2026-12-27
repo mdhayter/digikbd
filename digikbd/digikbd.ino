@@ -18,13 +18,9 @@
 
 // Build options (compiler.cpp.extra_flags and compiler.c.extra_flags):
 //   -DDIGIKBD_TUNE=0  count damaged packets, but keep the calibrated OSCCAL
-//   -DDIGIKBD_SILENCE=0  move only for damaged packets, not when no polls are heard
 //   -DDIGIKBD_INJECT  a test: put OSCCAL off by 1 or 2 every 12 s
 #ifndef DIGIKBD_TUNE
 #define DIGIKBD_TUNE 1
-#endif
-#ifndef DIGIKBD_SILENCE
-#define DIGIKBD_SILENCE 1
 #endif
 
 static struct proto proto;
@@ -88,10 +84,9 @@ static void inject_poll(void)
 }
 #endif
 
-// Move to another OSCCAL when packets arrive damaged, or none are heard (tune.h).
-// Empty reports (no keys: nothing is typed), after a move and every PROBE_MS, show
-// whether the host's polls are heard: it collects them.
-#define PROBE_MS 250
+// Move to another OSCCAL when packets arrive damaged (tune.h). An empty report (no
+// keys: nothing is typed) after a move shows whether the host's polls are heard: it
+// collects it.
 static void tune_poll(void)
 {
     uint8_t bad = rx_bad, good = rx_good;
@@ -100,10 +95,11 @@ static void tune_poll(void)
         return;
     uint32_t now = millis();
     uint8_t ready = usbInterruptIsReady(), o = OSCCAL;
-    uint8_t n = tune_step(&tune, now, o, bad, good, ready || !DIGIKBD_SILENCE ? 0 : now - report_sent);
-    if (n != o)
-        OSCCAL = n;
-    if (ready && (n != o || now - report_sent >= PROBE_MS))
+    uint8_t n = tune_step(&tune, now, o, bad, good, ready ? 0 : now - report_sent);
+    if (n == o)
+        return;
+    OSCCAL = n;
+    if (ready)
         send_report(0, 0);
 }
 

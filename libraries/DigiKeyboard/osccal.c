@@ -25,7 +25,7 @@
  */
 void    calibrateOscillator(void)
 {
-uchar       step = 128;
+uchar       step = 128, before = OSCCAL, i;  // digikbd 2026-12-26: before, i
 uchar       trialValue = 0, optimumValue;
 int         x, optimumDev, targetValue = (unsigned)(1499 * (double)F_CPU / 10.5e6 + 0.5);
 
@@ -33,6 +33,12 @@ int         x, optimumDev, targetValue = (unsigned)(1499 * (double)F_CPU / 10.5e
     do{
         OSCCAL = trialValue + step;
         x = usbMeasureFrameLength();    /* proportional to current real frequency */
+        /* digikbd 2026-12-26: 0 (its timeout) or far too short: no frames, as when the
+         * device is unplugged. Going on would raise the clock while the power falls. */
+        if(x < targetValue / 4){
+            OSCCAL = before;
+            return;
+        }
         if(x < targetValue)             /* frequency still too low */
             trialValue += step;
         step >>= 1;
@@ -40,8 +46,12 @@ int         x, optimumDev, targetValue = (unsigned)(1499 * (double)F_CPU / 10.5e
     /* We have a precision of +/- 1 for optimum OSCCAL here */
     /* now do a neighborhood search for optimum value */
     optimumValue = trialValue;
-    optimumDev = x; /* this is certainly far away from optimum */
-    for(OSCCAL = trialValue - 1; OSCCAL <= trialValue + 1; OSCCAL++){
+    optimumDev = targetValue;   /* digikbd 2026-12-26: was x, which is 0 (perfect) with no frames */
+    /* digikbd 2026-12-26: this loop ran while OSCCAL <= trialValue + 1. With no frames to
+     * measure, trialValue is 255, and OSCCAL <= 256 is always true: it never ended, with
+     * interrupts off. */
+    OSCCAL = trialValue - 1;
+    for(i = 0; i < 3; i++, OSCCAL++){
         x = usbMeasureFrameLength() - targetValue;
         if(x < 0)
             x = -x;
@@ -50,6 +60,10 @@ int         x, optimumDev, targetValue = (unsigned)(1499 * (double)F_CPU / 10.5e
             optimumValue = OSCCAL;
         }
     }
+    /* digikbd 2026-12-26: more than 3 % off means that no frames were measured, but
+     * silence or other traffic: keep the setting from before. */
+    if(optimumDev > targetValue / 32)
+        optimumValue = before;
     OSCCAL = optimumValue;
 }
 /*

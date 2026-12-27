@@ -58,7 +58,7 @@ ask again if there is no answer. `check.py` does both, and reports every miss.
 | `libraries/DigiKeyboard/` | danjovic's DigiKeyboard and V-USB, vendored with our changes listed in `VENDORED.md` |
 | `bringup/` | sketches for bring-up that never type: `enumerate`, and danjovic's `DigiKeyboardLEDs` |
 | `check.py` | the Linux check of a real device |
-| `test/` | `test_proto.c` and `test_tune.c` (the plain C on a PC) and `test_check.py` (`check.py` without a device) |
+| `test/` | `test_proto.c`, `test_tune.c` and `test_osccal.c` (the plain C on a PC) and `test_check.py` (`check.py` without a device) |
 | `tools/lockkeys.py` | presses the desktop's lock keys from a virtual keyboard, to show it never types unasked |
 | `tools/powertime.py` | times power-on → bootloader → keyboard |
 | `udev/99-digikbd.rules` | access to the bootloader and the keyboard without root |

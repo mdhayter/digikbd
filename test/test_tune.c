@@ -24,6 +24,20 @@ static int failures, checks;
 
 struct model { int lo, hi, deaf; };  // deaf: a setting that hears nothing, or -1
 
+static uint32_t sent;                // the last report: when, and
+static int out;                      // whether it still waits for the host
+
+// One damaged packet, and the report that the sketch sends after the move.
+static uint8_t damage(struct tune *t, uint8_t osccal, uint32_t now)
+{
+    uint8_t n = tune_step(t, now, osccal, 1, 0, 0);
+    if (n != osccal) {
+        out = 1;
+        sent = now;
+    }
+    return n;
+}
+
 // Run for ms, with a data packet every gap ms (0: an idle host). Returns the
 // packets lost; *osccal is updated. gap < 0: the host is asleep.
 static int run(struct tune *t, const struct model *m, uint8_t *osccal, uint32_t *now, int ms, int gap)
@@ -34,15 +48,13 @@ static int run(struct tune *t, const struct model *m, uint8_t *osccal, uint32_t 
         int pkt = gap > 0 && i % gap == 0;
         if (pkt && !ok)
             lost++;
-        // A report goes out every 250 ms and after a move, and is collected 10 ms later
-        // unless the setting is deaf or the host is asleep (gap < 0).
-        static uint32_t sent;
-        static int out;
+        // A report goes out after a move, and is collected 10 ms later unless the
+        // setting is deaf or the host is asleep (gap < 0).
         if (out && !deaf && gap >= 0 && *now - sent >= 10)
             out = 0;
         uint8_t was = *osccal;
         *osccal = tune_step(t, *now, was, pkt && !ok && !deaf, pkt && ok, out ? *now - sent : 0);
-        if (!out && (*osccal != was || *now - sent >= 250)) {
+        if (!out && *osccal != was) {
             out = 1;
             sent = *now;
         }
@@ -55,7 +67,7 @@ int main(void)
     uint32_t starts[] = {0, 0xffffff80u};
     for (int s = 0; s < 2; s++) {
         for (int start = 129; start <= 134; start++) {
-            struct model m = {131, 132, start == 130 ? -1 : 130};
+            struct model m = {131, 132, start == 130 ? -1 : 130};   // a deaf start is not found
             struct tune t = {0};
             uint8_t o = (uint8_t)start;
             uint32_t now = starts[s];
@@ -76,7 +88,7 @@ int main(void)
 
     // A stray damaged packet in the working range: 131 -> 130 (deaf) -> 132.
     tune_init(&t, o = 131);
-    o = tune_step(&t, now, o, 1, 0, 0);
+    o = damage(&t, o, now);
     CHECK(o == 130, "tries 130");
     run(&t, &m, &o, &now, 150, 0);
     CHECK(o == 132, "leaves a deaf setting without any data (at %d)", o);
@@ -91,28 +103,17 @@ int main(void)
 
     // An idle host after a move: stays where polls are heard.
     tune_init(&t, o = 133);
-    o = tune_step(&t, now, o, 1, 0, 0);
+    o = damage(&t, o, now);
     run(&t, &m, &o, &now, 5000, 0);
     CHECK(o == 132, "waits at 132 (at %d)", o);
 
-    // Settled on a deaf setting, where nothing is damaged: found from the reports.
-    for (int busy = 0; busy <= 1; busy++) {
-        tune_init(&t, o = 130);
-        t.since = now;
-        int lost = run(&t, &m, &o, &now, 1000, busy ? 50 : 0);
-        CHECK(o == 131 || o == 132, "deaf at 130, busy %d: ends at %d", busy, o);
-        CHECK(lost <= 14, "deaf at 130 loses %d", lost);
-        CHECK(run(&t, &m, &o, &now, 3000, 50) == 0, "deaf at 130: not settled");
-    }
-
-    // A host asleep for a minute: never leaves home by more than 2, works on waking.
+    // The host goes to sleep just after a move: one round, home, and works on waking.
     tune_init(&t, o = 132);
-    for (int i = 0; i < 6000; i++) {
-        run(&t, &m, &o, &now, 10, -1);
-        if (o < 130 || o > 134)
-            CHECK(0, "asleep: wandered to %d", o);
-    }
-    run(&t, &m, &o, &now, 1500, 50);
+    moves = t.moves;
+    o = damage(&t, o, now);
+    run(&t, &m, &o, &now, 60000, -1);
+    CHECK(o == 132 && (uint8_t)(t.moves - moves) == 5, "asleep: at %d after %d moves", o,
+          (uint8_t)(t.moves - moves));
     CHECK(run(&t, &m, &o, &now, 3000, 50) == 0, "works after the host wakes (at %d)", o);
 
     // Drift: the window moves down while running, one step at a time.

@@ -317,6 +317,7 @@ class RunWithFakeDevice(unittest.TestCase):
         ok, out = self.run_check(["no_b"], runs=1)
         self.assertFalse(ok, out)
         self.assertIn("B: missed twice in a row", out)
+        self.assertIn("counts after it: ", out)
 
     def test_garbled_text_is_not_a_miss(self):
         ok, out = self.run_check(["garble"])

@@ -279,7 +279,18 @@ def run(dev, runs):
             misses.append(names[cmd])
             print(f"  {names[cmd]}: MISS, {'no response' if line is None else f'got {line!r}'}")
         fail(f"{names[cmd]}: missed twice in a row")
+        line, _ = kb.ask(CMD_R)          # evidence only: not a request that counts
+        s = r_stats(line) if line else None
+        if s:
+            counts(s, "after it")
+        else:
+            print(f"  no counts after it: R gave {line!r}")
         return None, None
+
+    def counts(s, when):
+        """Print R's counts since power-up: did the reports reach the device?"""
+        print(f"  counts {when}: {s[0]} reports arrived since power-up, {s[1]} damaged, "
+              f"{s[2]} clock moves, setting {s[3]}")
 
     kb.warm_up()
     first = last = None
@@ -298,7 +309,9 @@ def run(dev, runs):
             if cmd == CMD_R and not problems:
                 r_values.append(r_value(line))
                 last = r_stats(line)
-                first = first or last
+                if last and not first:
+                    first = last
+                    counts(first, "at the first R")
             kb.pump(0.1)
 
     # Do reports sent one at a time all arrive? R before and after, and at least one
