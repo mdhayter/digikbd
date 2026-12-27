@@ -194,6 +194,62 @@ repo after `. ./arduino-env-fw-desk.sh`, with the board on a hub port with a pow
    - Record the minimum and maximum in PROTOCOL.md (Timing).
 7. **Then:** merge the branches into `main`, and go on to PLAN.md step 6 (tag `v1`).
 
+## When the programmer arrives
+A USBasp, to turn on brown-out detection and to look at board 1. Not tried yet: check each step as it is
+done.
+
+**Prepare**
+- `avrdude` is not installed: Mark runs `sudo apt install avrdude`. Record its version in SETUP.md. Without
+  sudo, the USBasp (usually 16c0:05dc) also needs a udev rule in `udev/99-digikbd.rules`.
+- Set the USBasp's jumper to 5 V. **Never connect the board to USB and the USBasp at the same time.**
+- Mark wants no header pins soldered: use loose pins, or a SOIC-8 clip.
+
+| USBasp | ATtiny85 pin | Digispark |
+|---|---|---|
+| MOSI | 5 (PB0) | P0 |
+| MISO | 6 (PB1) | P1 |
+| SCK | 7 (PB2) | P2 |
+| RESET | 1 (PB5) | P5 |
+| VCC | 8 | 5V (not VIN) |
+| GND | 4 | GND |
+
+**Read first, on every board, starting with board 1.** Several times, until the answers agree:
+```
+avrdude -c usbasp -p t85 -B 10 -U signature:r:-:h -U lfuse:r:-:h -U hfuse:r:-:h -U efuse:r:-:h -U lock:r:-:h
+avrdude -c usbasp -p t85 -B 10 -U flash:r:build/board<n>-flash.hex:i -U eeprom:r:build/board<n>-eeprom.hex:i
+```
+- Signature: 1e 93 0b. Board 3's fuses, read by its own firmware: low 0xf1, high 0xdf, extended 0xfe, lock
+  0xff. If a board differs, stop and find out why.
+- Keep the flash images: they show what was lost. The bootloader is at 0x1780 to 0x1fff; CRC-16 on board
+  3: 0x2597.
+
+**Brown-out level: decide with Mark**
+| high fuse | level | for | against |
+|---|---|---|---|
+| 0xdd | 2.7 V | hardly any unwanted resets | partial: 16.5 MHz needs about 3.9 V by the datasheet |
+| 0xdc | 4.3 V | covers the whole range | can trip at up to about 4.5 V, which USB power may be close to |
+
+Suggested: 0xdd, unless the chip's supply, measured on the hubs in use, stays well above 4.5 V.
+
+**Set it** on each board, then read it back:
+```
+avrdude -c usbasp -p t85 -B 10 -U hfuse:w:0xdd:m
+```
+- Write only the high fuse. The same byte has RSTDISBL and SPIEN: both values above leave the reset pin and
+  SPI programming on. A wrong value can lock the USBasp out.
+- Writing a fuse does not erase the flash. **Writing the flash does, bootloader included**, so only ever write
+  a whole image.
+
+**Board 1:** compare its flash with board 3's. If the bootloader is damaged, write board 3's whole image to it,
+then its fuses. If the flash is good, the fault is elsewhere: the USB contacts, or the board.
+
+**Then, on every board**
+1. Flash `toggle-reset` with the uploader (SETUP.md), replug, `./check.py --runs 20`.
+2. On one board, restart the host without a replug, between answers and in the middle of one. The other
+   project's host test does this: tell its session once a board has passed step 1.
+3. A number of replugs, then read the flash again and compare: is anything still lost?
+4. Merge `toggle-reset` into `main` (it contains `clock-tune`), then step 6 (tag `v1`).
+
 ## Branches
 Each branch is one commit on top of the one above it. The link compares it with the previous branch.
 

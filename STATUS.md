@@ -1,28 +1,30 @@
 # digikbd status
 
 ## Now
-- The firmware runs on four boards. `check.py --runs 20` passes on three; the fourth missed 1 of 80
-  requests, then passed a repeat. The first also passed the rest of steps 1–5 (PLAN.md, Needs the
-  board). None typed unasked.
-- **Open:** LED reports are sometimes lost, rarely after a power-on (1 request in about 700), often
-  after an uploader start. Decide before tagging `v1`: fix it, or tell hosts to retry.
-  Merged into `main` on 2026-12-26.
-- Replug the board after every flash: started by the uploader it loses LED reports (SETUP.md). Cause
-  unknown.
-- Step 6: power-on to keyboard is timed by hand, about 6.5 s. Still to do: a port that really switches
-  power, for `tools/powertime.py --port`. The keyboard's built-in hub does not work with the board.
-- PROTOCOL.md is unchanged. PLAN.md step 6 wants the timing recorded there: decide with Mark.
-- Branch `clock-tune`: the firmware moves OSCCAL when reports arrive damaged (`digikbd/tune.c`). Better,
-  but not a cure: board 3 still misses about 1 request in 100. So hosts warm
-  up and ask again after a miss, and R reports the link's counts. Board 1
-  went dead after a power-on. A hang in V-USB's `osccal.c` is fixed (see the end of the log), but not
-  shown to be the cause. All four boards need the new build. Open: on board 1 the first request after a
-  power-on was missed twice in a row, with no damaged packets.
-- Branch `toggle-reset` (from `clock-tune`): a first key press lost after a host restart, and typing that
-  waited for ever. Host tests and builds only; not on a board yet.
-- **Not ready for `v1`:** boards can lose part of their firmware, probably when unplugged: their brown-out
-  detection is off (read on board 3). Needs fuses set by ISP. Avoid needless unplugging until then.
-- Next: the lost reports (branch `clock-tune`), then the `v1` tag (PLAN.md step 6).
+- **Paused on 2026-12-27 until the ISP programmer (USBasp) arrives**, expected 2026-12-28 or later. Then
+  follow PLAN.md, "When the programmer arrives". Until then, avoid needless unplugging of boards.
+- **Branches:** `main` has the first firmware. `clock-tune` adds the clock correction. `toggle-reset`, from
+  `clock-tune`, is the newest and the one to flash. All pushed; neither of the last two is merged.
+
+| board | state | firmware |
+|---|---|---|
+| 1 | does not enumerate, not even its bootloader; damaged flash is a guess | `clock-tune`, first `osccal.c` fix |
+| 2 | passed 80 of 80 | `clock-tune`, before the `osccal.c` fixes |
+| 3 | lost a flash page, reflashed; since then one FAIL (a double miss), then 80 of 80. In use by another project's host test | 685c6a9 |
+| 4 | passed 80 of 80 | `clock-tune`, before the `osccal.c` fixes |
+
+- **Blocks `v1`:** boards can lose part of their firmware, probably as the power falls at an unplug. Brown-out
+  detection is off (read on board 3 only). That this caused the damage is not proved.
+- **To test on a board:** `toggle-reset` (first key lost after a host restart; answers stuck when the host
+  stops). Only host tests and builds so far.
+- **Known and accepted:** LED reports are still lost now and then, about 1 request in 100 on board 3. Hosts
+  warm up and ask up to three times (PROTOCOL.md, Lost reports).
+- **Unexplained:** on board 1, the first request after a power-on missed twice in a row, no packet damaged.
+- **To decide with Mark:** the brown-out level (PLAN.md), and whether PROTOCOL.md records the measured
+  power-on time, about 6.5 s by hand.
+- **Also left:** a port that really switches power, for `tools/powertime.py --port`. The keyboard's built-in
+  hub does not work with the board.
+- Replug a board after flashing it with the uploader (SETUP.md).
 - GNOME (Wayland) never lights Scroll Lock, so it cannot arm digikbd.
 
 ## Decisions
@@ -332,3 +334,5 @@
   - To do: on a board, `check.py`, then host restarts without a replug, between and in the middle of answers.
 - 2026-12-27 — PROTOCOL.md (Mark agreed; still the version 1 draft): wait 100 ms after an answer, when an
   answer is abandoned, and empty reports at any time.
+- 2026-12-27 — Paused until the programmer arrives. Now rewritten; PLAN.md has the steps for the fuses. The
+  other project was told that the fix is not on a board yet.
