@@ -298,8 +298,16 @@
   0x1fff: 0x2597, to compare with other boards.
   - Idea, not tried: at an unplug the lines look like a USB reset, so `calibrateOscillator()` may run with no
     frames and raise the clock while the power falls. Stop it at the first measurement that times out.
-  - Board 3 has the fuse-reading build: put the normal one back.
 - 2026-12-26 — Did that: `calibrateOscillator()` stops at the first measurement that is 0 or under a quarter
   of a frame, and keeps the old setting. `test/test_osccal.c` checks that the clock is never raised
   without frames. Host tests and builds only: not on a board yet, and not shown to prevent the corruption.
   Mark has no ISP programmer yet; a USBasp or an Arduino with ArduinoISP would do.
+- 2026-12-26 — Commit 685c6a9 on the third board, uploader start: `./check.py --runs 20` FAIL. All 80 requests
+  of the 20 rounds were answered; the R after them, for the link check, was missed twice in a row, and the
+  next R was answered. Setting 145 at the first R, 144 after round 20, 143 after the misses; 2 packets
+  damaged and 2 moves in all. No kernel errors.
+  - From round 20's R to the R after the misses, 59 reports arrived, where 3 requests normally give about 20.
+    So reports did reach the device. Repeats would fit: the host sends again when it does not hear the
+    device's ACK. Not confirmed.
+  - The same again without a replug: PASS, 80 of 80, no miss. 4 damaged and 4 moves by its first R, then none
+    in 539 reports, at 144. So the calibration change works on a board; the rare misses remain.

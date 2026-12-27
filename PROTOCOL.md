@@ -86,8 +86,9 @@ that works, but it cannot get the lost report back. A host test should:
   every time, suspect the host. When in doubt, run `check.py` on the same device from Linux.
 
 `check.py` is stricter: it fails on two misses in a row, because it checks the device, where a host test
-checks the host. One double miss from a working device has been seen, on the first request after a
-power-on, with nothing damaged; its cause is not known.
+checks the host. Double misses from working devices have been seen twice: once on the first request
+after a power-on, with nothing damaged (cause not known), and once in the middle of use, with one
+damaged report. The next request was answered each time.
 
 After moving its clock the device sends an empty report (no keys), to see that the host still polls it.
 It means nothing, and a host must accept it.
