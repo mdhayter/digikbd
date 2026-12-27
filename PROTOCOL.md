@@ -33,6 +33,10 @@ right case. Commands use Num and Scroll only.
 
 - **One command per arm.** After a response, or a disarm, the host arms again for the next command.
   LED changes while the device types are ignored.
+- **Wait 100 ms after an answer** before changing the LEDs. The device is still typing when Enter's press
+  arrives, because the release follows, so a change sent at once is ignored and looks like a lost report.
+- **Cut-off answers:** the device abandons an answer if the host resets or configures it, or does not
+  collect a report for 1 s. It does not type the rest later: arm again.
 - **Keys:** US layout. Each character is a press and a release; capitals and shifted symbols use Left
   Shift. Enter is usage 0x28.
 - **A** covers lower and upper case, digits and space. **B** covers every symbol, with and without
@@ -90,8 +94,8 @@ checks the host. Double misses from working devices have been seen twice: once o
 after a power-on, with nothing damaged (cause not known), and once in the middle of use, with one
 damaged report. The next request was answered each time.
 
-After moving its clock the device sends an empty report (no keys), to see that the host still polls it.
-It means nothing, and a host must accept it.
+The device sends an empty report (no keys) after moving its clock, to see that the host still polls it, and
+after abandoning an answer, so that no key stays down. A host must accept one at any time.
 
 ## Timing
 - **Typing:** V-USB polls the interrupt endpoint every 10 ms, and each character takes a press and a

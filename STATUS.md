@@ -330,3 +330,5 @@
     the toggle. 154 checks pass. With the old driver, or without the drop, it fails; without the abandoning
     it never ends. 5330 B flash of 6012, 132 B RAM.
   - To do: on a board, `check.py`, then host restarts without a replug, between and in the middle of answers.
+- 2026-12-27 — PROTOCOL.md (Mark agreed; still the version 1 draft): wait 100 ms after an answer, when an
+  answer is abandoned, and empty reports at any time.
