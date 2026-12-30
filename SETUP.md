@@ -11,6 +11,7 @@ How the tools are installed, and the versions in use. See PLAN.md (Tools) for wh
 | micronucleus (host uploader) | package 2.6; the binary says "micronucleus-cli version: 2.5 from Nov 4 2021" | `digistump:micronucleus`, pulled in by the core |
 | python3-evdev | 1.9.3 | apt |
 | uhubctl | 2.6.0 | apt |
+| avrdude | 7.1 (Debian 7.1+dfsg-4) | apt; for the USBasp programmer. Its own udev rule gives the seat user the USBasp (16c0:05dc) |
 | libusb-1.0-0-dev | 1.0.29 | apt (only needed to build micronucleus from source) |
 
 The core's `DigisparkKeyboard` library has no LED report (35-byte report descriptor,
@@ -21,7 +22,7 @@ arduino-cli's user directory.
 ## A new host
 1. As root (Mark runs these):
    ```
-   sudo apt install arduino-cli python3-evdev uhubctl
+   sudo apt install arduino-cli python3-evdev uhubctl avrdude
    sudo cp udev/99-digikbd.rules /etc/udev/rules.d/
    sudo udevadm control --reload-rules && sudo udevadm trigger
    ```

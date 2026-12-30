@@ -336,3 +336,5 @@
   answer is abandoned, and empty reports at any time.
 - 2026-12-27 — Paused until the programmer arrives. Now rewritten; PLAN.md has the steps for the fuses. The
   other project was told that the fix is not on a board yet.
+- 2026-12-30 — avrdude 7.1 is installed; its package brings a udev rule for the USBasp. The programmer was not
+  on USB yet, so nothing has been read from a board.

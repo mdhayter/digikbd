@@ -199,8 +199,8 @@ A USBasp, to turn on brown-out detection and to look at board 1. Not tried yet: 
 done.
 
 **Prepare**
-- `avrdude` is not installed: Mark runs `sudo apt install avrdude`. Record its version in SETUP.md. Without
-  sudo, the USBasp (usually 16c0:05dc) also needs a udev rule in `udev/99-digikbd.rules`.
+- `avrdude` 7.1 is installed (SETUP.md). Its package has a udev rule for the USBasp (16c0:05dc), so no rule
+  of ours should be needed.
 - Set the USBasp's jumper to 5 V. **Never connect the board to USB and the USBasp at the same time.**
 - Mark wants no header pins soldered: use loose pins, or a SOIC-8 clip.
 
