@@ -2,8 +2,8 @@
 
 ## Now
 - **All four boards (2026-12-30):** brown-out detection on at 2.7 V, bootloader intact, `toggle-reset` flashed,
-  `./check.py --runs 20` PASS. Next, PLAN.md, "Then, on every board", from step 2: host restarts without a
-  replug, then replugs and another read of the flash, then merge and tag `v1`.
+  `./check.py --runs 20` PASS. Next, PLAN.md, "Then, on every board": the rest of step 2 (a host restart in the
+  middle of an answer), step 3 (replugs, then read the flash again), then merge and tag `v1`.
 - **Branches:** `main` has the first firmware. `clock-tune` adds the clock correction. `toggle-reset`, from
   `clock-tune`, is the newest and the one to flash. All pushed; neither of the last two is merged.
 
@@ -16,8 +16,8 @@
 
 - **Blocks `v1`:** boards lost a page of flash (board 3 in its program, board 1 in its bootloader), probably as the
   power falls at an unplug. Brown-out detection is now on; that it stops the losses is not shown yet.
-- **To test on a board:** `toggle-reset` (first key lost after a host restart; answers stuck when the host
-  stops). It passes `check.py` on all four; host restarts without a replug are still to do.
+- **Fixed, shown on a board:** the first key lost after a host restart (board 4, another project's host test).
+- **To test on a board:** answers stuck when the host stops in the middle of one.
 - **Known and accepted:** LED reports are still lost now and then, about 1 request in 100 on board 3. Hosts
   warm up and ask up to three times (PROTOCOL.md, Lost reports).
 - **Unexplained:** on board 1, the first request after a power-on missed twice in a row, no packet damaged.
@@ -388,3 +388,6 @@
     command. Not confirmed (which report was damaged is not recorded). PROTOCOL.md already says to ask again when
     the response is another command's.
   - Today, over the four boards: 1 miss in 321 requests.
+- 2026-12-30 — Host restarts with `toggle-reset` on board 4, reported by the other project: its unmodified test
+  passes 5 times out of 5, 45 requests, none missed. With the old firmware this case lost the first character. The
+  report does not say whether a restart in the middle of an answer was tried.
