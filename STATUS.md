@@ -1,8 +1,8 @@
 # digikbd status
 
 ## Now
-- **The ISP programmer (USBasp) arrived on 2026-12-30.** Follow PLAN.md, "When the programmer arrives". Boards 1
-  and 2 are done up to the host restarts; next, read boards 4 and 3 and set their fuses. Avoid needless unplugging of boards until their fuses are set.
+- **The ISP programmer (USBasp) arrived on 2026-12-30.** Follow PLAN.md, "When the programmer arrives". Boards 1,
+  2 and 4 are done up to the host restarts; board 3 still needs its fuse and `toggle-reset`. Avoid needless unplugging of boards until their fuses are set.
 - **Branches:** `main` has the first firmware. `clock-tune` adds the clock correction. `toggle-reset`, from
   `clock-tune`, is the newest and the one to flash. All pushed; neither of the last two is merged.
 
@@ -11,12 +11,12 @@
 | 1 | bootloader repaired, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, b6a9cbe |
 | 2 | flash was intact, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, acf72a0 |
 | 3 | lost a flash page, reflashed; since then one FAIL (a double miss), then 80 of 80. In use by another project's host test | 685c6a9 |
-| 4 | flash intact, brown-out detection on at 2.7 V (2026-12-30); passed 80 of 80 before that | `clock-tune`, before the `osccal.c` fixes |
+| 4 | flash was intact, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, b6a5490 |
 
 - **Blocks `v1`:** boards can lose part of their firmware, probably as the power falls at an unplug. Brown-out
   detection is off (read on board 3 only). That this caused the damage is not proved.
 - **To test on a board:** `toggle-reset` (first key lost after a host restart; answers stuck when the host
-  stops). It passes `check.py` on board 1; host restarts without a replug are still to do.
+  stops). It passes `check.py` on boards 1, 2 and 4; host restarts without a replug are still to do.
 - **Known and accepted:** LED reports are still lost now and then, about 1 request in 100 on board 3. Hosts
   warm up and ask up to three times (PROTOCOL.md, Lost reports).
 - **Unexplained:** on board 1, the first request after a power-on missed twice in a row, no packet damaged.
@@ -372,3 +372,6 @@
   bootloader is the published 1.06, its program has no blank page, and the whole flash differs from board 2's
   (same firmware, before today's flashing) in one byte only. High fuse set to 0xdd and read back twice; flash
   unchanged after it.
+- 2026-12-30 — Board 4 on USB after its fuse was set: enumerated at the first plug-in; `toggle-reset` flashed (the
+  uploader lost the device during the erase and reconnected). After a replug, `./check.py --runs 20` PASS, 80 of
+  80, no miss, negative checks clean. 524 reports arrived, 0 damaged, 0 moves, OSCCAL 130, no kernel errors for it.
