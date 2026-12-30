@@ -11,7 +11,7 @@
 | 1 | bootloader repaired, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, b6a9cbe |
 | 2 | flash was intact, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, acf72a0 |
 | 3 | lost a flash page, reflashed; since then one FAIL (a double miss), then 80 of 80. In use by another project's host test | 685c6a9 |
-| 4 | passed 80 of 80 | `clock-tune`, before the `osccal.c` fixes |
+| 4 | flash intact, brown-out detection on at 2.7 V (2026-12-30); passed 80 of 80 before that | `clock-tune`, before the `osccal.c` fixes |
 
 - **Blocks `v1`:** boards can lose part of their firmware, probably as the power falls at an unplug. Brown-out
   detection is off (read on board 3 only). That this caused the damage is not proved.
@@ -368,3 +368,7 @@
     Started by the uploader, the keyboard took 11 s to enumerate, with one error (-62).
   - After a replug it enumerated cleanly. `./check.py --runs 20` PASS, 80 of 80, no miss, negative checks clean.
     525 reports arrived, 0 damaged, 0 moves, OSCCAL 128, no kernel errors.
+- 2026-12-30 — Board 4 read with the USBasp, three times, all the same: signature and fuses as on the others. Its
+  bootloader is the published 1.06, its program has no blank page, and the whole flash differs from board 2's
+  (same firmware, before today's flashing) in one byte only. High fuse set to 0xdd and read back twice; flash
+  unchanged after it.
