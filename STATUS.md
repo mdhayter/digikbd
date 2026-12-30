@@ -1,15 +1,15 @@
 # digikbd status
 
 ## Now
-- **The ISP programmer (USBasp) arrived on 2026-12-30.** Follow PLAN.md, "When the programmer arrives". Board 1
-  is done up to the host restarts; next, read boards 2 to 4 and set their fuses. Avoid needless unplugging of boards until their fuses are set.
+- **The ISP programmer (USBasp) arrived on 2026-12-30.** Follow PLAN.md, "When the programmer arrives". Boards 1
+  and 2 are done up to the host restarts; next, read boards 4 and 3 and set their fuses. Avoid needless unplugging of boards until their fuses are set.
 - **Branches:** `main` has the first firmware. `clock-tune` adds the clock correction. `toggle-reset`, from
   `clock-tune`, is the newest and the one to flash. All pushed; neither of the last two is merged.
 
 | board | state | firmware |
 |---|---|---|
 | 1 | bootloader repaired, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, b6a9cbe |
-| 2 | flash intact, brown-out detection on at 2.7 V (2026-12-30); passed 80 of 80 before that | `clock-tune`, before the `osccal.c` fixes |
+| 2 | flash was intact, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, acf72a0 |
 | 3 | lost a flash page, reflashed; since then one FAIL (a double miss), then 80 of 80. In use by another project's host test | 685c6a9 |
 | 4 | passed 80 of 80 | `clock-tune`, before the `osccal.c` fixes |
 
@@ -361,3 +361,10 @@
 - 2026-12-30 — Board 2 read with the USBasp, three times, all the same: signature and fuses as on boards 1 and 3.
   Its bootloader is the published 1.06 with no difference, and its program has no blank page. High fuse set to
   0xdd and read back twice; flash unchanged after it.
+- 2026-12-30 — Board 2 on USB after its fuse was set:
+  - First plug-in: it did not enumerate (descriptor reads failed with -32, then -71), and no keyboard followed.
+    Cause not known: a poor contact would fit. The next plug-in, same port, was normal.
+  - `toggle-reset` flashed; the uploader lost the device during the erase and reconnected, as seen before.
+    Started by the uploader, the keyboard took 11 s to enumerate, with one error (-62).
+  - After a replug it enumerated cleanly. `./check.py --runs 20` PASS, 80 of 80, no miss, negative checks clean.
+    525 reports arrived, 0 damaged, 0 moves, OSCCAL 128, no kernel errors.
