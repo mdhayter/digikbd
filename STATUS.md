@@ -2,13 +2,13 @@
 
 ## Now
 - **The ISP programmer (USBasp) arrived on 2026-12-30.** Follow PLAN.md, "When the programmer arrives". Board 1
-  is repaired and its fuse set; next, flash `toggle-reset` on it. Avoid needless unplugging of boards until their fuses are set.
+  is done up to the host restarts; next, read boards 2 to 4 and set their fuses. Avoid needless unplugging of boards until their fuses are set.
 - **Branches:** `main` has the first firmware. `clock-tune` adds the clock correction. `toggle-reset`, from
   `clock-tune`, is the newest and the one to flash. All pushed; neither of the last two is merged.
 
 | board | state | firmware |
 |---|---|---|
-| 1 | bootloader repaired and brown-out detection on at 2.7 V (2026-12-30); not on USB since | `clock-tune`, first `osccal.c` fix |
+| 1 | bootloader repaired, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, b6a9cbe |
 | 2 | passed 80 of 80 | `clock-tune`, before the `osccal.c` fixes |
 | 3 | lost a flash page, reflashed; since then one FAIL (a double miss), then 80 of 80. In use by another project's host test | 685c6a9 |
 | 4 | passed 80 of 80 | `clock-tune`, before the `osccal.c` fixes |
@@ -16,7 +16,7 @@
 - **Blocks `v1`:** boards can lose part of their firmware, probably as the power falls at an unplug. Brown-out
   detection is off (read on board 3 only). That this caused the damage is not proved.
 - **To test on a board:** `toggle-reset` (first key lost after a host restart; answers stuck when the host
-  stops). Only host tests and builds so far.
+  stops). It passes `check.py` on board 1; host restarts without a replug are still to do.
 - **Known and accepted:** LED reports are still lost now and then, about 1 request in 100 on board 3. Hosts
   warm up and ask up to three times (PROTOCOL.md, Lost reports).
 - **Unexplained:** on board 1, the first request after a power-on missed twice in a row, no packet damaged.
@@ -354,3 +354,7 @@
   - Then the high fuse set to 0xdd (brown-out at 2.7 V, Mark's choice). Read back twice: low 0xf1, high 0xdd,
     extended 0xfe, lock 0xff; flash still as expected. Not tried on USB yet.
   - `avrdude` leaves trailing 0xff out of the files it reads: pad them to 8192 bytes before comparing.
+- 2026-12-30 — Board 1 on USB again: bootloader seen (1.6), `toggle-reset` flashed, no upload errors. After a
+  replug: bootloader for 5 s, then the keyboard; `./check.py --runs 20` PASS, 80 of 80, no miss, negative
+  checks clean. 518 reports arrived, 0 damaged, 0 moves, OSCCAL 132, no kernel errors. The first run of
+  `toggle-reset` on a board, and of brown-out detection. One replug says little about the flash losses.
