@@ -1,8 +1,9 @@
 # digikbd status
 
 ## Now
-- **The ISP programmer (USBasp) arrived on 2026-12-30.** Follow PLAN.md, "When the programmer arrives". Boards 1,
-  2 and 4 are done up to the host restarts; board 3 still needs its fuse and `toggle-reset`. Avoid needless unplugging of boards until their fuses are set.
+- **All four boards (2026-12-30):** brown-out detection on at 2.7 V, bootloader intact, `toggle-reset` flashed,
+  `./check.py --runs 20` PASS. Next, PLAN.md, "Then, on every board", from step 2: host restarts without a
+  replug, then replugs and another read of the flash, then merge and tag `v1`.
 - **Branches:** `main` has the first firmware. `clock-tune` adds the clock correction. `toggle-reset`, from
   `clock-tune`, is the newest and the one to flash. All pushed; neither of the last two is merged.
 
@@ -10,13 +11,13 @@
 |---|---|---|
 | 1 | bootloader repaired, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, b6a9cbe |
 | 2 | flash was intact, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, acf72a0 |
-| 3 | flash intact (it lost a page before, reflashed 2026-12-26), brown-out detection on at 2.7 V (2026-12-30) | 685c6a9 |
+| 3 | flash was intact (it lost a page before, reflashed 2026-12-26), brown-out detection on at 2.7 V; passed 80 of 80 with one miss asked again (2026-12-30) | `toggle-reset`, 288ff22 |
 | 4 | flash was intact, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, b6a5490 |
 
-- **Blocks `v1`:** boards can lose part of their firmware, probably as the power falls at an unplug. Brown-out
-  detection is off (read on board 3 only). That this caused the damage is not proved.
+- **Blocks `v1`:** boards lost a page of flash (board 3 in its program, board 1 in its bootloader), probably as the
+  power falls at an unplug. Brown-out detection is now on; that it stops the losses is not shown yet.
 - **To test on a board:** `toggle-reset` (first key lost after a host restart; answers stuck when the host
-  stops). It passes `check.py` on boards 1, 2 and 4; host restarts without a replug are still to do.
+  stops). It passes `check.py` on all four; host restarts without a replug are still to do.
 - **Known and accepted:** LED reports are still lost now and then, about 1 request in 100 on board 3. Hosts
   warm up and ask up to three times (PROTOCOL.md, Lost reports).
 - **Unexplained:** on board 1, the first request after a power-on missed twice in a row, no packet damaged.
@@ -379,3 +380,11 @@
   them. Its bootloader is the published 1.06. Its program is a rebuild of 685c6a9, except where the bootloader
   puts its own values: the reset and pin-change vectors, and 6 bytes at 0x177a. So it has lost nothing since it
   was reflashed on 2026-12-26. High fuse set to 0xdd and read back twice; flash unchanged after it.
+- 2026-12-30 — Board 3 on USB after its fuse was set: enumerated at the first plug-in; `toggle-reset` flashed (lost
+  during the erase and reconnected, as before). After a replug, `./check.py --runs 20` PASS: 80 of 80, one of them
+  missed and asked again. 519 reports arrived, 1 damaged, 1 move, OSCCAL 144, no kernel errors.
+  - The miss was a V that got A's answer. It fits one lost report: `check.py` sets the three LEDs one after the
+    other, so Linux can send Num alone, then all three. Without the last one the device sees 1, then 0: the A
+    command. Not confirmed (which report was damaged is not recorded). PROTOCOL.md already says to ask again when
+    the response is another command's.
+  - Today, over the four boards: 1 miss in 321 requests.
