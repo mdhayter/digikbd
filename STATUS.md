@@ -10,7 +10,7 @@
 |---|---|---|
 | 1 | bootloader repaired, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, b6a9cbe |
 | 2 | flash was intact, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, acf72a0 |
-| 3 | lost a flash page, reflashed; since then one FAIL (a double miss), then 80 of 80. In use by another project's host test | 685c6a9 |
+| 3 | flash intact (it lost a page before, reflashed 2026-12-26), brown-out detection on at 2.7 V (2026-12-30) | 685c6a9 |
 | 4 | flash was intact, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, b6a5490 |
 
 - **Blocks `v1`:** boards can lose part of their firmware, probably as the power falls at an unplug. Brown-out
@@ -375,3 +375,7 @@
 - 2026-12-30 — Board 4 on USB after its fuse was set: enumerated at the first plug-in; `toggle-reset` flashed (the
   uploader lost the device during the erase and reconnected). After a replug, `./check.py --runs 20` PASS, 80 of
   80, no miss, negative checks clean. 524 reports arrived, 0 damaged, 0 moves, OSCCAL 130, no kernel errors for it.
+- 2026-12-30 — Board 3 read with the USBasp, three times, all the same: signature and fuses as its own firmware read
+  them. Its bootloader is the published 1.06. Its program is a rebuild of 685c6a9, except where the bootloader
+  puts its own values: the reset and pin-change vectors, and 6 bytes at 0x177a. So it has lost nothing since it
+  was reflashed on 2026-12-26. High fuse set to 0xdd and read back twice; flash unchanged after it.
