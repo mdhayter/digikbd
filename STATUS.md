@@ -1,14 +1,14 @@
 # digikbd status
 
 ## Now
-- **Paused on 2026-12-27 until the ISP programmer (USBasp) arrives**, expected 2026-12-28 or later. Then
-  follow PLAN.md, "When the programmer arrives". Until then, avoid needless unplugging of boards.
+- **The ISP programmer (USBasp) arrived on 2026-12-30.** Follow PLAN.md, "When the programmer arrives". Board 1
+  has been read, nothing written. Avoid needless unplugging of boards until their fuses are set.
 - **Branches:** `main` has the first firmware. `clock-tune` adds the clock correction. `toggle-reset`, from
   `clock-tune`, is the newest and the one to flash. All pushed; neither of the last two is merged.
 
 | board | state | firmware |
 |---|---|---|
-| 1 | does not enumerate, not even its bootloader; damaged flash is a guess | `clock-tune`, first `osccal.c` fix |
+| 1 | does not enumerate: page 0x1fc0 of its bootloader is blank (read 2026-12-30); not repaired yet | `clock-tune`, first `osccal.c` fix |
 | 2 | passed 80 of 80 | `clock-tune`, before the `osccal.c` fixes |
 | 3 | lost a flash page, reflashed; since then one FAIL (a double miss), then 80 of 80. In use by another project's host test | 685c6a9 |
 | 4 | passed 80 of 80 | `clock-tune`, before the `osccal.c` fixes |
@@ -338,3 +338,13 @@
   other project was told that the fix is not on a board yet.
 - 2026-12-30 — avrdude 7.1 is installed; its package brings a udev rule for the USBasp. The programmer was not
   on USB yet, so nothing has been read from a board.
+- 2026-12-30 — The USBasp works without sudo. Its firmware cannot set the clock ("cannot set sck period"), so
+  `-B` has no effect; the reads are good all the same.
+- 2026-12-30 — Board 1 read with it, three times, all the same: signature 1e 93 0b; fuses low 0xf1, high 0xdf,
+  extended 0xfe, lock 0xff, as on board 3. Nothing written.
+  - Its bootloader is micronucleus 1.06 as published (tag v1.06, `firmware/releases/micronucleus-1.06.hex`)
+    except for the page at 0x1fc0, which is blank. The published file has CRC-16 0x2597 from 0x1780 to 0x1fff,
+    the same as board 3; board 1 has 0x26d9.
+  - So this is the same kind of damage as on board 3: one whole 64-byte page blank. It explains the missing
+    bootloader. It fits corruption as the power falls, but does not prove it.
+  - The program (5190 bytes) has no blank page. It was not compared with its own build, which was not kept.
