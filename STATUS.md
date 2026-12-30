@@ -9,7 +9,7 @@
 | board | state | firmware |
 |---|---|---|
 | 1 | bootloader repaired, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, b6a9cbe |
-| 2 | passed 80 of 80 | `clock-tune`, before the `osccal.c` fixes |
+| 2 | flash intact, brown-out detection on at 2.7 V (2026-12-30); passed 80 of 80 before that | `clock-tune`, before the `osccal.c` fixes |
 | 3 | lost a flash page, reflashed; since then one FAIL (a double miss), then 80 of 80. In use by another project's host test | 685c6a9 |
 | 4 | passed 80 of 80 | `clock-tune`, before the `osccal.c` fixes |
 
@@ -358,3 +358,6 @@
   replug: bootloader for 5 s, then the keyboard; `./check.py --runs 20` PASS, 80 of 80, no miss, negative
   checks clean. 518 reports arrived, 0 damaged, 0 moves, OSCCAL 132, no kernel errors. The first run of
   `toggle-reset` on a board, and of brown-out detection. One replug says little about the flash losses.
+- 2026-12-30 — Board 2 read with the USBasp, three times, all the same: signature and fuses as on boards 1 and 3.
+  Its bootloader is the published 1.06 with no difference, and its program has no blank page. High fuse set to
+  0xdd and read back twice; flash unchanged after it.
