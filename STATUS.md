@@ -1,11 +1,10 @@
 # digikbd status
 
 ## Now
-- **All four boards (2026-12-30):** brown-out detection on at 2.7 V, bootloader intact, `toggle-reset` flashed,
-  `./check.py --runs 20` PASS. Next, PLAN.md, "Then, on every board": the rest of step 2 (a host restart in the
-  middle of an answer), step 3 (replugs, then read the flash again), then merge and tag `v1`.
-- **Branches:** `main` has the first firmware. `clock-tune` adds the clock correction. `toggle-reset`, from
-  `clock-tune`, is the newest and the one to flash. All pushed; neither of the last two is merged.
+- **`v1` tagged on 2026-12-30:** protocol version 1 is final. `toggle-reset` (with `clock-tune`) is merged into
+  `main`. The tag builds the same firmware as is on all four boards.
+- **All four boards (2026-12-30):** brown-out detection on at 2.7 V (high fuse 0xdd, Mark's choice), bootloader
+  intact, `./check.py --runs 20` PASS.
 
 | board | state | firmware |
 |---|---|---|
@@ -14,16 +13,14 @@
 | 3 | flash was intact (it lost a page before, reflashed 2026-12-26), brown-out detection on at 2.7 V; passed 80 of 80 with one miss asked again (2026-12-30) | `toggle-reset`, 288ff22 |
 | 4 | flash was intact, brown-out detection on at 2.7 V; passed 80 of 80 (2026-12-30) | `toggle-reset`, b6a5490 |
 
-- **Blocks `v1`:** boards lost a page of flash (board 3 in its program, board 1 in its bootloader), probably as the
-  power falls at an unplug. Brown-out detection is now on; that it stops the losses is not shown yet.
+- **Watch for:** lost flash. Before brown-out detection was on, board 3 lost a page of its program and board 1 one
+  of its bootloader, probably as the power fell at an unplug. That the fuse stops it is not shown: the replug
+  test was skipped. If a board stops enumerating, read it with the USBasp (PLAN.md).
 - **Fixed, shown on a board:** the first key lost after a host restart (board 4, another project's host test).
 - **To test on a board:** answers stuck when the host stops in the middle of one.
 - **Known and accepted:** LED reports are still lost now and then, about 1 request in 100 on board 3. Hosts
   warm up and ask up to three times (PROTOCOL.md, Lost reports).
 - **Unexplained:** on board 1, the first request after a power-on missed twice in a row, no packet damaged.
-- **Decided (Mark, 2026-12-30):** brown-out level 2.7 V, high fuse 0xdd.
-- **To decide with Mark:** whether PROTOCOL.md records the measured
-  power-on time, about 6.5 s by hand.
 - **Also left:** a port that really switches power, for `tools/powertime.py --port`. The keyboard's built-in
   hub does not work with the board.
 - Replug a board after flashing it with the uploader (SETUP.md).
@@ -391,3 +388,7 @@
 - 2026-12-30 — Host restarts with `toggle-reset` on board 4, reported by the other project: its unmodified test
   passes 5 times out of 5, 45 requests, none missed. With the old firmware this case lost the first character. The
   report does not say whether a restart in the middle of an answer was tried.
+- 2026-12-30 — Mark decided: no replug test, since putting the clip on again is more likely to damage a board;
+  PROTOCOL.md gets the measured power-on time (from 2026-12-26); merge and tag.
+- 2026-12-30 — `toggle-reset` merged into `main`, fast-forward, and tagged `v1`. Host tests pass, and a build of it is
+  the same, byte for byte, as what was flashed. Not tested on a board: a host restart in the middle of an answer.

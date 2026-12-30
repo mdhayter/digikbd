@@ -2,7 +2,7 @@
 
 How a USB host asks digikbd to type, using nothing but the keyboard's LED output report. This is the
 contract between the firmware here and the tests that use it (for example Wren's USB host tests).
-Protocol version 1, a draft until the `v1` tag.
+Protocol version 1, final since the `v1` tag (2026-12-30).
 
 ## LEDs
 - The host sets the LEDs with the boot keyboard's output report: a 1-byte HID SET_REPORT (report type
@@ -102,6 +102,8 @@ after abandoning an answer, so that no key stays down. A host must accept one at
   release, so the device types about 50 characters a second. A response takes 1–2 s.
 - **Power-on:** the Micronucleus bootloader runs for about 5 s after every power-up. It enumerates as
   16d0:0753 (vendor class), then disconnects, and digikbd attaches as 16c0:27db.
+  - Measured on one board, five power-ups by hand on a Linux PC: the keyboard is ready about 6.5 s after
+    power-on (6.47–6.52 s, the hand's delay included).
   - A host whose port VBUS is always on sees the keyboard straight away, unless it was just plugged
     in.
   - A host that switches VBUS must allow about 8 s, ignore the bootloader's device, and treat the

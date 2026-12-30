@@ -1,7 +1,7 @@
 # digikbd plan
 
-Status: 2026-12-21. Tools installed and udev rules in place (SETUP.md); waiting for the boards. Work
-that needs no board is on the branches in [Branches](#branches).
+Status: 2026-12-30. Protocol version 1 is released (tag `v1`). What is left is in STATUS.md, "Now". The steps
+below are kept as a record, and for setting up another board.
 
 ## Goal
 A USB keyboard that types known text when a host asks for it through the keyboard LEDs
@@ -247,7 +247,8 @@ then its fuses. If the flash is good, the fault is elsewhere: the USB contacts, 
 1. Flash `toggle-reset` with the uploader (SETUP.md), replug, `./check.py --runs 20`.
 2. On one board, restart the host without a replug, between answers and in the middle of one. The other
    project's host test does this: tell its session once a board has passed step 1.
-3. A number of replugs, then read the flash again and compare: is anything still lost?
+3. A number of replugs, then read the flash again and compare: is anything still lost? (Skipped, Mark,
+   2026-12-30: putting the clip on again is the greater risk to a board.)
 4. Merge `toggle-reset` into `main` (it contains `clock-tune`), then step 6 (tag `v1`).
 
 ## Branches
