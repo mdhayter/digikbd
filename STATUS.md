@@ -2,13 +2,13 @@
 
 ## Now
 - **The ISP programmer (USBasp) arrived on 2026-12-30.** Follow PLAN.md, "When the programmer arrives". Board 1
-  has been read, nothing written. Avoid needless unplugging of boards until their fuses are set.
+  is repaired and its fuse set; next, flash `toggle-reset` on it. Avoid needless unplugging of boards until their fuses are set.
 - **Branches:** `main` has the first firmware. `clock-tune` adds the clock correction. `toggle-reset`, from
   `clock-tune`, is the newest and the one to flash. All pushed; neither of the last two is merged.
 
 | board | state | firmware |
 |---|---|---|
-| 1 | does not enumerate: page 0x1fc0 of its bootloader is blank (read 2026-12-30); not repaired yet | `clock-tune`, first `osccal.c` fix |
+| 1 | bootloader repaired and brown-out detection on at 2.7 V (2026-12-30); not on USB since | `clock-tune`, first `osccal.c` fix |
 | 2 | passed 80 of 80 | `clock-tune`, before the `osccal.c` fixes |
 | 3 | lost a flash page, reflashed; since then one FAIL (a double miss), then 80 of 80. In use by another project's host test | 685c6a9 |
 | 4 | passed 80 of 80 | `clock-tune`, before the `osccal.c` fixes |
@@ -20,7 +20,8 @@
 - **Known and accepted:** LED reports are still lost now and then, about 1 request in 100 on board 3. Hosts
   warm up and ask up to three times (PROTOCOL.md, Lost reports).
 - **Unexplained:** on board 1, the first request after a power-on missed twice in a row, no packet damaged.
-- **To decide with Mark:** the brown-out level (PLAN.md), and whether PROTOCOL.md records the measured
+- **Decided (Mark, 2026-12-30):** brown-out level 2.7 V, high fuse 0xdd.
+- **To decide with Mark:** whether PROTOCOL.md records the measured
   power-on time, about 6.5 s by hand.
 - **Also left:** a port that really switches power, for `tools/powertime.py --port`. The keyboard's built-in
   hub does not work with the board.
@@ -348,3 +349,8 @@
   - So this is the same kind of damage as on board 3: one whole 64-byte page blank. It explains the missing
     bootloader. It fits corruption as the power falls, but does not prove it.
   - The program (5190 bytes) has no blank page. It was not compared with its own build, which was not kept.
+- 2026-12-30 — Board 1 repaired (Mark agreed): only the page at 0x1fc0 written, from the published 1.06, with
+  `avrdude -D` (no erase, so the rest stays). The whole flash then matched the expected image, twice.
+  - Then the high fuse set to 0xdd (brown-out at 2.7 V, Mark's choice). Read back twice: low 0xf1, high 0xdd,
+    extended 0xfe, lock 0xff; flash still as expected. Not tried on USB yet.
+  - `avrdude` leaves trailing 0xff out of the files it reads: pad them to 8192 bytes before comparing.
